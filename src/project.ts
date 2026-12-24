@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {creativeSchema,creativeAudit,briefAudit} from './creative.ts';
+import {creativeSchema,creativeAudit,briefAudit,decisionAudit} from './creative.ts';
 
 const id=z.string().regex(/^[a-z0-9][a-z0-9-]*$/);
 const local=z.string().min(1).refine(p=>!p.includes('..')&&!p.includes('\\')&&!p.startsWith('/')&&!/^[A-Za-z]:/.test(p),'Use a relative asset path without traversal');
@@ -79,10 +79,7 @@ export function words(text:string):number{return text.trim().split(/\s+/).filter
 export type Finding={code:string;level:'block'|'note';message:string};
 export async function audit(p:Project):Promise<Finding[]>{
   const findings:Finding[]=[];
-  if(p.status==='rejected')findings.push({code:'project-rejected',level:'block',message:'This project is rejected; keep it as comparison and develop a new candidate.'});
-  findings.push(...(p.creative?creativeAudit(p):briefAudit(p)));
-  if(p.brief.format==='acted-comedy'&&(p.script.format==='caption-led'||p.script.lines.length<2||new Set(p.script.lines.map(l=>l.speaker)).size<2))findings.push({code:'brief-format',level:'block',message:'This brief requires an acted comedy exchange. A caption-led alternative does not fulfil it.'});
-
+  findings.push(...(p.creative?creativeAudit(p):[...decisionAudit(p),...briefAudit(p)]));
   if(!p.script.premise.trim()||!p.script.whyFunny.trim()||(p.script.format==='caption-led'?!p.script.displayCopy?.length:!p.script.lines.length)||!p.script.closingCopy.trim())findings.push({code:'script-incomplete',level:'block',message:'Write the premise, character lines, reason the idea works and closing copy.'});
   if(p.script.format==='caption-led'){
     const copy=p.script.displayCopy??[];

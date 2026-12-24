@@ -30,7 +30,8 @@ export const creativeSchema=z.object({
 }).strict();
 export type Creative=z.infer<typeof creativeSchema>;
 export type CreativeContext={
-  brief:{business:string;product:string;audience:string;problem:string;promise:string;action:string;tone:string;proof:Array<{claim:string}>};
+  status:string;preview:{animaticNote:string};
+  brief:{format?:'acted-comedy'|'caption-led'|undefined;business:string;product:string;audience:string;problem:string;promise:string;action:string;tone:string;proof:Array<{claim:string}>};
   brand:{name:string;headline:string;cta:string;destination:string};
   script:{format?:'dialogue'|'caption-led'|undefined;displayCopy?:Array<{text:string;start:number;end:number}>|undefined;lines:Array<z.infer<typeof line>>;closingCopy:string;closingDelivery:string;pronunciation:Record<string,string>};
   voice:{referenceName:string;voiceId:string;direction:string};
@@ -64,10 +65,25 @@ export function briefAudit(p:Pick<CreativeContext,'brief'|'brand'>):CreativeFind
   if(!brief.proof.some(x=>x.claim.trim()))out.push({code:'proof-missing',level:'block',message:'Add a claim and the source that supports it.'});
   return out;
 }
+// A rejected project keeps the reason in its edit note, starting "Rejected".
+export function rejectionReason(p:Pick<CreativeContext,'preview'>):string{
+  const note=p.preview.animaticNote.trim();
+  return /^rejected\b/i.test(note)?note:'This advert was rejected, and its file does not say why.';
+}
+// What Keiron turned down or asked for. Every check and export starts here.
+export function decisionAudit(p:CreativeContext):CreativeFinding[]{
+  const out:CreativeFinding[]=[];
+  if(p.status==='rejected')out.push({code:'project-rejected',level:'block',message:rejectionReason(p)+' Keep it to compare and develop a new advert.'});
+  if(p.brief.format==='acted-comedy'){
+    if(p.script.format==='caption-led')out.push({code:'brief-format',level:'block',message:'This brief requires an acted comedy exchange. A caption-led alternative does not fulfil it.'});
+    else if(new Set(p.script.lines.map(l=>l.speaker)).size<2)out.push({code:'brief-format',level:'block',message:'This brief requires an acted comedy exchange. Write lines for at least two characters.'});
+  }
+  return out;
+}
 export function creativeAudit(p:CreativeContext):CreativeFinding[]{
   const c=p.creative;
-  if(!c)return [{code:'creative-missing',level:'block',message:'Develop several ideas and the service payoff before writing a filming prompt.'}];
-  const out:CreativeFinding[]=briefAudit(p);
+  if(!c)return [...decisionAudit(p),{code:'creative-missing',level:'block',message:'Develop several ideas and the service payoff before writing a filming prompt.'}];
+  const out:CreativeFinding[]=[...decisionAudit(p),...briefAudit(p)];
   const block=(code:string,message:string)=>out.push({code,level:'block',message});
   const ids=c.concepts.map(x=>x.id);
   if(new Set(ids).size!==ids.length)block('concept-duplicate','Each concept needs its own identity.');

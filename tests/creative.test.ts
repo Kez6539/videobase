@@ -116,7 +116,7 @@ test('an honest caption-led cut has no invented character performance',async()=>
 test('caption-led copy stays bound to the selected concept',async()=>{
  const {default:visual}=await import('../examples/defined-detail-colour-visual.json',{with:{type:'json'}});
  const p=projectSchema.parse(structuredClone(visual));p.script.displayCopy![0]!.text='Different words';
- assert.ok(creativeAudit(p).some(x=>x.level==='block'));
+ assert.ok(creativeAudit(p).some(x=>x.code==='caption-copy'));
 });
 test('a still photograph cannot stand in for an acted spoken setup',()=>{
  const p=fresh();
