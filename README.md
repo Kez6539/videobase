@@ -15,7 +15,7 @@ npm run dev
 
 The workbench has five views: ideas and service, reference comparison, voice and script, pacing study, and review decisions with the credit lock. It supports new business drafts, project imports/exports and local decision history. Existing voice previews do not incur generation credits.
 
-The page is static. Notes stay in the current browser until exported. Download the project or review receipt to preserve the decision in the repository. If a saved advert cannot be opened, the others still load and the broken one is kept for download. If a save fails, the page says so and offers the file. Work saved in another tab is kept, and an advert changed in both is kept twice. Importing an advert you already have asks whether to keep both, replace yours or cancel. There are no account credentials, billing access or generation calls in the web app.
+The page is static. Notes stay in the current browser until exported. Download the project or review receipt to preserve the decision in the repository. If a saved advert cannot be opened, the others still load and the broken one is kept for download. If a save fails, the page says so and offers the file. A refused review, brief or story keeps what was typed and gives the reason beside the button. Work saved in another tab is kept, and an advert changed in both is kept twice. Importing an advert you already have asks whether to keep both, replace yours or cancel. There are no account credentials, billing access or generation calls in the web app.
 
 ## The actual workflow
 
