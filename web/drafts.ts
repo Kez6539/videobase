@@ -63,13 +63,17 @@ export function newProjectId(name:string,projects:Project[],now=Date.now()):stri
   return id;
 }
 
+const previewNote='Existing library preview. Listen for tone only. It does not read this advert’s words.';
+
 // The supplied advert's narrator and voice notes belong to that business. Another business keeps only what it chose or wrote.
 export function ownVoice(p:Project,supplied:Project):void{
   if(p.brief.business===supplied.brief.business||p.voice.recordingAsset)return;
   const {voice}=p,from=supplied.voice;
   if(voice.direction===from.direction)voice.direction=neutralVoice;
-  if(voice.voiceId===from.voiceId&&!voice.auditions.some(a=>a.selected)){voice.referenceName='';voice.voiceId='';delete voice.referenceUrl;}
-  for(const a of voice.auditions)if(from.auditions.some(b=>b.script===a.script))a.script='Existing library preview. Listen for tone only. It does not read this advert’s words.';
+  // A copied narrator still has its preview, unselected. A file that names one without a preview, or requires that exact voice, chose it.
+  const copied=!voice.requireExactSelectedVoice&&voice.auditions.some(a=>a.voiceId===from.voiceId)&&!voice.auditions.some(a=>a.selected);
+  if(copied&&voice.voiceId===from.voiceId){voice.referenceName='';voice.voiceId='';delete voice.referenceUrl;}
+  for(const a of voice.auditions)if(from.auditions.some(b=>b.script===a.script))a.script=previewNote;
 }
 
 export function newDraft(supplied:Project,name:string,product:string,projects:Project[]):Project{
@@ -78,7 +82,7 @@ export function newDraft(supplied:Project,name:string,product:string,projects:Pr
   next.brief={...next.brief,business:name,product,audience:'[Write the audience]',problem:'[Write the specific problem]',promise:'[Write the supported service promise]',action:'[Choose one action]',proof:[],avoid:['Speeding up speech to fit an arbitrary duration','Invented prices, guarantees or testimonials','Treating a successful file encode as creative approval']};
   next.brand={name,headline:'[Write the closing line]',background:'#171917',accent:'#768b53',ink:'#ffffff',cta:'[Choose one action]',destination:'[Add the destination]'};
   next.script={premise:'',whyFunny:'',lines:[],captions:[],closingCopy:'',closingDelivery:'',pronunciation:{}};
-  next.voice.auditions.forEach(a=>a.selected=false);ownVoice(next,supplied);
+  next.voice={referenceName:'',voiceId:'',direction:neutralVoice,auditions:next.voice.auditions.map(a=>({...a,script:previewNote,selected:false}))};
   next.assets=[];
   next.timeline=[{id:'close',label:'Closing card',kind:'card',sourceStart:0,duration:5,audioUntil:0,spoken:false,speed:1,purpose:'Build the brief and script first.',voicePlaceholder:true}];
   next.creative=emptyCreative(name,product);

@@ -57,6 +57,17 @@ test('a new draft has no narrator chosen and no words from the advert it starts 
  assert.doesNotMatch(JSON.stringify([p.brief,p.brand,p.script,p.creative,p.voice.direction,p.voice.auditions.map(a=>a.script)]),detailingWords);
  assert.match(promptPack(telecoms()).voice.direction,/No narrator has been chosen/);
 });
+test('a second advert for the supplied business also starts with no narrator',()=>{
+ const p=newDraft(supplied,supplied.brief.business,'Interior detailing',[]);
+ assert.deepEqual(p.voice,newDraft(supplied,'Signal Yard','Business mobiles',[]).voice);
+});
+test('a project file that names the same narrator on purpose keeps it',()=>{
+ for(const own of [{auditions:[]},{requireExactSelectedVoice:true}]){
+  const p=telecoms();p.voice={...structuredClone(supplied.voice),direction:'My own notes',...own};p.voice.auditions.forEach(a=>a.selected=false);
+  const before=structuredClone(p);ownVoice(p,supplied);
+  assert.equal(p.voice.voiceId,before.voice.voiceId);assert.equal(p.voice.referenceName,before.voice.referenceName);assert.equal(p.voice.referenceUrl,before.voice.referenceUrl);
+ }
+});
 test('a draft saved with the copied voice is put right, and choices the writer made are kept',()=>{
  const old=telecoms();old.voice=structuredClone(supplied.voice);old.voice.auditions.forEach(a=>a.selected=false);
  ownVoice(old,supplied);assert.deepEqual(old.voice,telecoms().voice);
