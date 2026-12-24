@@ -33,6 +33,8 @@ const pick=async(page:Page,project:string,step:string)=>{await page.selectOption
 const picture=async(page:Page,name:string,width:number)=>{if(shots)await page.screenshot({path:`${shots}-${name}-${width}.png`});};
 const fits=async(page:Page)=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'the page scrolls sideways');
 const title='#title-taxi';
+// Plain text, because the test compiler adds a helper that the page does not have.
+const refuseSaves=(page:Page)=>page.evaluate(`{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(this===localStorage)throw new DOMException('full','QuotaExceededError');set.call(this,k,v);};window.unblock=()=>{Storage.prototype.setItem=set;};}`);
 
 describe('addresses and unsaved words',{concurrency:2},()=>{for(const width of [1440,390])describe(`${width} wide`,{concurrency:3},()=>{
   test('every step has an address that refresh and a copied link keep',async()=>{
@@ -131,17 +133,64 @@ describe('addresses and unsaved words',{concurrency:2},()=>{for(const width of [
   test('a save the browser refuses keeps the words through a refresh, until a retry works',async()=>{
     const page=await open(width,`#${taxi}/voice`);await at(page,taxi,'voice');
     page.on('dialog',d=>void d.accept());
-    // Plain text, because the test compiler adds a helper that the page does not have.
-    const block=()=>page.evaluate(`{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(this===localStorage)throw new DOMException('full','QuotaExceededError');set.call(this,k,v);};window.unblock=()=>{Storage.prototype.setItem=set;};}`);
     const words='Slow and warm ';
-    await block();await page.fill('#voiceDirection',words);await page.click('#saveVoice');await page.waitForSelector('#retrySave');
+    await refuseSaves(page);await page.fill('#voiceDirection',words);await page.click('#saveVoice');await page.waitForSelector('#retrySave');
     await page.reload();await at(page,taxi,'voice');
     assert.equal(await page.inputValue('#voiceDirection'),words);assert.ok(await page.isVisible('.not-saved'));
-    await block();await page.click('#saveVoice');await page.waitForSelector('#retrySave');
+    await refuseSaves(page);await page.click('#saveVoice');await page.waitForSelector('#retrySave');
     await page.evaluate('unblock()');await page.click('#retrySave');
     await page.waitForSelector('#retrySave',{state:'detached'});await page.reload();await at(page,taxi,'voice');
     assert.equal(await page.inputValue('#voiceDirection'),words);assert.ok(await page.isHidden('.not-saved'));
     await page.context().close();
+  });
+
+  test('a refused save keeps its words through a refresh when another field is typed in',async()=>{
+    const page=await open(width,`#${taxi}/voice`);await at(page,taxi,'voice');
+    page.on('dialog',d=>void d.accept());
+    await refuseSaves(page);
+    await page.fill('#voiceDirection','Slow and warm ');await page.click('#saveVoice');await page.waitForSelector('#retrySave');
+    await page.locator('#closingDelivery').pressSequentially('x');
+    await page.reload();await at(page,taxi,'voice');
+    assert.equal(await page.inputValue('#voiceDirection'),'Slow and warm ');
+    await page.context().close();
+  });
+
+  test('a refused review clears the form, comes back after a refresh and is recorded once',async()=>{
+    const page=await open(width,`#${taxi}/review`);await at(page,taxi,'review');
+    page.on('dialog',d=>void d.accept());
+    await refuseSaves(page);
+    await page.fill('#reviewer','Sam');await page.fill('#reviewNote','The close is too short');
+    await page.click('#reviewForm .primary');await page.waitForSelector('#retrySave');
+    await page.waitForFunction(()=>document.querySelector('#reviewReason')?.textContent?.includes('could not save'));
+    assert.equal(await page.inputValue('#reviewNote'),'');assert.equal(await page.locator('.history article').count(),1);
+    await page.reload();await at(page,taxi,'review');
+    assert.equal(await page.locator('.history article').count(),0);
+    assert.equal(await page.inputValue('#reviewNote'),'The close is too short');assert.ok(await page.isVisible('.not-saved'));
+    await page.click('#reviewForm .primary');await page.waitForSelector('#reviewReason.saved');
+    await page.reload();await at(page,taxi,'review');
+    assert.equal(await page.locator('.history article').count(),1);
+    assert.equal(await page.inputValue('#reviewNote'),'');assert.ok(await page.isHidden('.not-saved'));
+    await page.context().close();
+  });
+
+  test('a story typed for one idea does not appear under another',async()=>{
+    const page=await open(width,`#${taxi}/edit`);await at(page,taxi,'edit');
+    const premise='[id^=scriptPremise]';
+    await page.click('.brief-editor summary');await page.fill(premise,'Only true of the taxi');
+    await go(page,taxi,'creative');
+    await page.locator('[data-develop]:not([disabled]):text("Develop this idea")').first().click();
+    await page.waitForFunction(()=>document.querySelector('#messages')?.textContent?.includes('Concept selected'));
+    await go(page,taxi,'edit');
+    assert.notEqual(await page.inputValue(premise),'Only true of the taxi');
+    await page.click('.brief-editor summary');await page.fill(premise,'The other story');await page.click('#saveStory');
+    await page.waitForSelector('#storyReason.saved');await page.reload();await at(page,taxi,'edit');
+    assert.equal(await page.inputValue(premise),'The other story');
+    await page.context().close();
+  });
+
+  test('a link with one very long name still fits the page',async()=>{
+    const page=await open(width,'#'+'a'.repeat(300)+'/review');
+    await fits(page);await page.context().close();
   });
 
   test('a reason typed for one idea does not become the reason for another',async()=>{
