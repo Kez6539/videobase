@@ -2,7 +2,7 @@ import {describe,test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import type {Page} from 'playwright-core';
-import {at,example,fits,go,open,picture,steps,taxi} from './setup.ts';
+import {at,example,fits,go,open,pick,picture,steps,taxi} from './setup.ts';
 
 const row=(id:string)=>`#idea-${id}`;
 const isOpen=(page:Page,selector:string)=>page.$eval(selector,el=>(el as HTMLDetailsElement).open);
@@ -176,6 +176,28 @@ describe('ideas page',{concurrency:3},()=>{for(const width of [1440,390])describ
     const text=readFileSync(await (await file).path(),'utf8'),pack=JSON.parse(text);
     assert.equal(pack.business,'Signal Yard');assert.equal(pack.assembly.cta,'Ask for a quote');assert.equal(pack.assembly.destination,'signalyard.example');assert.match(pack.scene,/That one is still ringing/);
     assert.equal(pack.coverage.length,2);assert.doesNotMatch(text,/\[[A-Z]/,'an unwritten prompt is in the directions');
+    await page.click('#directions>summary');await page.locator('#directions').scrollIntoViewIfNeeded();await picture(page,'directions',width);
+    await go(page,await page.inputValue('#projectSelect'),'voice');
+    const direction=await page.inputValue('#voiceDirection'),previews=(await page.locator('.voice-card').allInnerTexts()).join('\n');
+    await page.locator('#voiceDirection').scrollIntoViewIfNeeded();await picture(page,'voice',width);await fits(page);
+    assert.equal(await page.locator('.voice-card.selected').count(),0);
+    for(const words of [text,direction,previews])assert.deepEqual(words.match(/\b(cars?|water|reflections|clean\w*|Defined Detail)\b/gi)??[],[],'another business is in the directions or voice notes');
+    await page.click('[data-voice=adam]');await page.waitForSelector('.voice-card.selected');assert.equal(await page.inputValue('#voiceDirection'),direction);
+    await go(page,await page.inputValue('#projectSelect'),'creative');const again=page.waitForEvent('download');await page.click('#exportPromptPack');
+    assert.match(JSON.parse(readFileSync(await (await again).path(),'utf8')).voice.referenceName,/Adam/);
+    await page.context().close();
+  });
+
+  test('a draft saved or exported with another business in its voice notes opens put right',async()=>{
+    const old=(id:string)=>{const p=example('defined-detail');p.id=id;p.name=p.brief.business='Signal Yard';for(const a of p.voice.auditions)a.selected=false;return p;};
+    const page=await open(width);await page.evaluate(p=>localStorage.setItem('videobase.projects.v1',JSON.stringify([p])),old('signal-yard'));
+    await page.reload();await pick(page,'signal-yard','creative');
+    const notes=async()=>[await page.inputValue('#voiceDirection'),...await page.locator('.voice-card').allInnerTexts()].join();
+    await go(page,'signal-yard','voice');assert.doesNotMatch(await notes(),/Defined Detail/);
+    await go(page,'signal-yard','creative');await load(page,old('signal-two'));
+    await go(page,'signal-two','voice');assert.doesNotMatch(await notes(),/Defined Detail/);
+    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('videobase.projects.v1')!).filter((p:{id:string})=>p.id.startsWith('signal')).map((p:{voice:{voiceId:string}})=>p.voice.voiceId));
+    assert.deepEqual(saved,['','']);
     await page.context().close();
   });
 

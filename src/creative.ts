@@ -32,8 +32,8 @@ export type Creative=z.infer<typeof creativeSchema>;
 export type CreativeContext={
   brief:{business:string;product:string;audience:string;problem:string;promise:string;action:string;tone:string;proof:Array<{claim:string}>};
   brand:{name:string;headline:string;cta:string;destination:string};
-  script:{format?:'dialogue'|'caption-led'|undefined;displayCopy?:Array<{text:string;start:number;end:number}>|undefined;lines:Array<z.infer<typeof line>>;closingCopy:string};
-  voice:{referenceName:string;voiceId:string};
+  script:{format?:'dialogue'|'caption-led'|undefined;displayCopy?:Array<{text:string;start:number;end:number}>|undefined;lines:Array<z.infer<typeof line>>;closingCopy:string;closingDelivery:string;pronunciation:Record<string,string>};
+  voice:{referenceName:string;voiceId:string;direction:string};
   timeline:Array<{duration:number;audioUntil:number;spoken:boolean}>;
   creative?:Creative|undefined;
 };
@@ -106,13 +106,19 @@ export function creativeAudit(p:CreativeContext):CreativeFinding[]{
   out.push({code:'editorial-judgment',level:'note',message:'These checks establish a complete editorial case. They do not score humour, performance or voice quality.'});
   return out;
 }
+export const neutralVoice='Natural, conversational British read at an unhurried pace. Let the business name be heard.';
+const listed=(names:string[])=>names.slice(0,-1).join(', ')+' and '+names.at(-1);
 export function promptPack(p:CreativeContext){
   const findings=creativeAudit(p);const blocks=findings.filter(x=>x.level==='block');
   if(blocks.length)throw Error(blocks.map(x=>x.message).join('\n'));
   const c=p.creative!;const selected=c.concepts.find(x=>x.id===c.selectedId)!;
+  const speakers=[...new Set(p.script.lines.map(l=>l.speaker))];
+  const shown=(role:'process'|'result')=>c.coverage.filter(s=>s.role===role).map(s=>s.description.trim()).filter(Boolean).join(' ');
   const scene=[
-    'Create a naturalistic British comedy advert for '+p.brief.business+'.',
-    p.script.format==='caption-led'?'Caption-led opening still. The visible copy is graphic text, not character speech. Do not imply lip-synced dialogue.':'One continuous medium two-shot of people speaking on camera with clearly audible, synchronised dialogue. Keep both speakers and the car visible. No montage inside this conversation.',
+    'Create a naturalistic British comedy advert for '+p.brief.business+'. Service: '+p.brief.product,
+    'Audience problem: '+p.brief.problem,
+    ...(p.brief.tone.trim()?['Tone: '+p.brief.tone]:[]),
+    p.script.format==='caption-led'?'Caption-led opening still. The visible copy is graphic text, not character speech. Do not imply lip-synced dialogue.':'One continuous medium shot with clearly audible, synchronised dialogue spoken on camera. Keep '+listed([...speakers,'the subject of the opening image'])+' visible throughout. No montage inside this conversation.',
     'Opening image: '+selected.firstFrame,
     'Situation: '+selected.premise,
     'Photographic direction: '+c.visualStyle,
@@ -126,9 +132,13 @@ export function promptPack(p:CreativeContext){
     version:1,business:p.brand.name,concept:selected.title,
     editorialCase:{opening:selected.firstFrame,punchline:selected.punchline,serviceConnection:selected.serviceConnection,visiblePayoff:selected.visualPayoff,selectionReason:c.selectionReason,inspect:selected.risk},
     scene,
-    coverage:c.coverage.map(s=>({id:s.id,role:s.role,duration:s.duration,prompt:[s.description,'Photographic direction: '+c.visualStyle,'Continuity: '+c.continuity,'Reference: '+s.reference,'Physically plausible contact, water and reflections. No captions, logos, narration or invented customer proof.'].join('\n')})),
-    voice:{text:p.script.closingCopy,referenceName:p.voice.referenceName,referenceVoiceId:p.voice.voiceId,direction:'Warm, conversational British read. State the business clearly. Record the whole actual script; retain its natural delivery. A reference recreation must be labelled as such. Never silently substitute a preset or an unrelated old line.'},
-    assembly:{cta:p.brand.cta,destination:p.brand.destination,requirements:['Keep the character reaction before narration.','Show the cleaning process and the visibly clean result.','Hold the close for the actual recording plus a readable tail.','Compose Reels and Feed separately.','Record technical checks separately from creative acceptance.']},
+    coverage:c.coverage.map(s=>({id:s.id,role:s.role,duration:s.duration,prompt:[(s.role==='process'?'Service in progress: ':'Finished result: ')+p.brief.product,s.description,'Photographic direction: '+c.visualStyle,'Continuity: '+c.continuity,'Reference: '+s.reference,'Physically plausible people, contact, movement, materials and light. No captions, logos, narration or invented customer proof.'].join('\n')})),
+    voice:{text:p.script.closingCopy,referenceName:p.voice.referenceName,referenceVoiceId:p.voice.voiceId,pronunciation:p.script.pronunciation,direction:[
+      ...(p.voice.referenceName.trim()?[]:['No narrator has been chosen. Choose one before recording.']),
+      ...([p.script.closingDelivery,p.voice.direction].some(s=>s.trim())?[p.script.closingDelivery,p.voice.direction].filter(s=>s.trim()):[neutralVoice]),
+      'State the business clearly. Record the whole actual script; retain its natural delivery. A reference recreation must be labelled as such. Never silently substitute a preset or an unrelated old line.'
+    ].join('\n')},
+    assembly:{cta:p.brand.cta,destination:p.brand.destination,requirements:['Keep the character reaction before narration.','Show the service in progress: '+shown('process'),'Show the finished result: '+shown('result'),'Hold the close for the actual recording plus a readable tail.','Compose Reels and Feed separately.','Record technical checks separately from creative acceptance.']},
     notice:'This pack makes zero generation calls. Its editorial case remains open to review.'
   };
 }

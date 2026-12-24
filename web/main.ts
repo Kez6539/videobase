@@ -3,10 +3,9 @@ import rejectedVisual from '../examples/defined-detail-colour-visual.json';
 import bluePlan from '../examples/defined-detail-colour.json';
 import latest from '../examples/defined-detail-taxi.json';
 import {creativeView,bindCreative} from './creative.ts';
-import {emptyCreative} from '../src/creative.ts';
 import raw from '../examples/defined-detail.json';
 import {projectSchema,stages,stageHash,reviewStatus,audit,generationBlockers,timelineDuration,type Project,type Stage} from '../src/project.ts';
-import {loadDrafts,trackSaves,newProjectId,importedCopy,changedParts} from './drafts.ts';
+import {loadDrafts,trackSaves,newDraft,ownVoice,importedCopy,changedParts} from './drafts.ts';
 import {address,readAddress,steps} from './address.ts';
 import {editBrief} from './brief.ts';
 import {holdWords} from './held.ts';
@@ -21,6 +20,7 @@ if(!projects.length)projects.push(projectSchema.parse(structuredClone(latest)),p
 else if(!projects.some(p=>p.id===latest.id))projects.unshift(projectSchema.parse(structuredClone(latest)));
 for(const project of projects)if(project.id===latest.id)project.brief.format='acted-comedy';
 for(const project of projects)if(project.id===rejectedVisual.id){project.status='rejected';project.preview.animaticNote=rejectedVisual.preview.animaticNote;}
+for(const project of projects)ownVoice(project,original);
 const drafts=trackSaves(store,projects,unreadable);
 const downloaded=new Set<unknown>();
 let current=projects.find(p=>p.id===latest.id)??projects[0]!;
@@ -71,6 +71,7 @@ function reviewSummary(p:Project):string{
 function open(p:Project):void{current=p;missing='';}
 function addProject(p:Project,message:string):void{projects.push(p);open(p);saveNotice(message);}
 function importProject(loaded:Project):void{
+  ownVoice(loaded,original);
   const at=projects.findIndex(p=>p.id===loaded.id);const mine=projects[at];
   if(!mine){addProject(loaded,'Project imported. Review status is calculated from its current inputs.');return;}
   const changed=changedParts(mine,loaded);
@@ -192,7 +193,7 @@ function bind():void{
   for(const id of ['reviewStage','reviewDecision'])document.getElementById(id)?.addEventListener('change',refreshNeeds);
   void showNeeds();
   document.getElementById('newProject')!.onclick=()=>document.querySelector<HTMLDialogElement>('#newDialog')!.showModal();document.getElementById('cancelNew')!.onclick=()=>document.querySelector<HTMLDialogElement>('#newDialog')!.close();
-  document.getElementById('newForm')!.onsubmit=ev=>{ev.preventDefault();for(const id of ['newProduct','newName']){const input=document.getElementById(id) as HTMLInputElement;if(!input.value.trim()){input.setCustomValidity('Enter some words, not only spaces.');input.oninput=()=>input.setCustomValidity('');input.reportValidity();return;}}const name=(document.getElementById('newName') as HTMLInputElement).value.trim();const product=(document.getElementById('newProduct') as HTMLInputElement).value.trim();const next=structuredClone(original);next.id=newProjectId(name,projects);next.name=name;next.status='development';next.brief={...next.brief,business:name,product,audience:'[Write the audience]',problem:'[Write the specific problem]',promise:'[Write the supported service promise]',action:'[Choose one action]',proof:[]};next.brand={name,headline:'[Write the closing line]',background:'#171917',accent:'#768b53',ink:'#ffffff',cta:'[Choose one action]',destination:'[Add the destination]'};next.script={premise:'',whyFunny:'',lines:[],captions:[],closingCopy:'',closingDelivery:'',pronunciation:{}};next.voice.auditions.forEach(a=>a.selected=false);next.assets=[];next.timeline=[{id:'close',label:'Closing card',kind:'card',sourceStart:0,duration:5,audioUntil:0,spoken:false,speed:1,purpose:'Build the brief and script first.',voicePlaceholder:true}];next.creative=emptyCreative(name,product);delete next.authorization;next.reviews=[];next.delivery=null;next.generation=null;next.policy.maxCredits=0;next.preview.animaticUrl='';delete next.preview.animaticInputHash;delete next.preview.candidates;next.preview.animaticNote='No timing study yet. Complete the brief and script before producing footage.';tab='creative';addProject(next,'New draft created. No production media, approvals or spend settings were carried over.');};
+  document.getElementById('newForm')!.onsubmit=ev=>{ev.preventDefault();for(const id of ['newProduct','newName']){const input=document.getElementById(id) as HTMLInputElement;if(!input.value.trim()){input.setCustomValidity('Enter some words, not only spaces.');input.oninput=()=>input.setCustomValidity('');input.reportValidity();return;}}const name=(document.getElementById('newName') as HTMLInputElement).value.trim();const product=(document.getElementById('newProduct') as HTMLInputElement).value.trim();const next=newDraft(original,name,product,projects);tab='creative';addProject(next,'New draft created. No production media, approvals or spend settings were carried over.');};
   for(const id of ['importProject','importMissing'])document.getElementById(id)?.addEventListener('click',()=>document.getElementById('projectFile')!.click());document.querySelector<HTMLInputElement>('#projectFile')!.onchange=ev=>{const input=ev.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;void file.text().then(text=>projectSchema.parse(JSON.parse(text))).then(importProject,()=>{notice='That file is not a valid VideoBase project. Nothing was changed.';showMessages();});input.value='';};
 }
 function readReview():{stage:string;decision:string;reviewer:string;note:string}{
