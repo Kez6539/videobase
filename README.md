@@ -52,7 +52,7 @@ The CLI verifies each media hash, renders from the edit timeline, adds captions,
 
 The renderer supports explicit per-shot Reels/Feed crops, scene-logo placement, verified font assets and measured end-card text bounds. Legacy shots retain full-frame fitting. Actual caption times belong to the performed take. A full spoken VTT is exported; the brand card supplies closing information while narration continues. Explicit caption-led projects bind their visible copy to the selected concept and do not pretend those headlines were spoken. Dialogue projects additionally require actual script-bound spoken setup video.
 
-The ideas page opens on the selected idea, with its opening image, punchline, service connection, visible payoff, likely failure and selection reason. The other ideas are listed by title and punchline and open one at a time. The acted takes and the rejected-cut lessons are in the list below them. Anything unfinished is marked beside its part. These are editorial records, not automatic humour scores.
+The ideas page starts with the business brief: audience, problem, the situation the audience recognises, promise, claims with their sources, and the closing card. It is open until it is finished and folded after that. It can be saved in parts. Below it is the selected idea, with its opening image, punchline, service connection, visible payoff, likely failure and selection reason. The other ideas are listed by title and punchline and open one at a time. The acted takes and the rejected-cut lessons are in the list below them. Anything unfinished is marked beside its part. These are editorial records, not automatic humour scores.
 
 Compile separate scene, coverage, voice and assembly directions without spending credits:
 
@@ -61,7 +61,7 @@ Compile separate scene, coverage, voice and assembly directions without spending
 
 Read [the creative-director brief](prompts/creative-director.md) before writing filming prompts. A generic narrator sentence cannot substitute for the actual business close. A plan cannot substitute for produced process/result footage. Changed dialogue cannot silently retain an old filming prompt or spoken-source binding.
 
-For another business, use **New business** in the workbench and export its project. Fill the brief, sources, script, voice direction, brand and media records. Do not copy the Defined Detail joke into an unrelated company.
+For another business, use **New business** in the workbench. The draft opens on its brief, followed by five ideas to write. Filming directions can be exported once the brief, one idea, what the film must show and the spoken ending are written; no file editing is needed. Voice recordings, media and generation requests are still added to the exported project. Do not copy the Defined Detail joke into an unrelated company.
 
 ## Spending
 
