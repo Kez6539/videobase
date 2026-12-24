@@ -74,6 +74,22 @@ export async function reviewStatus(p:Project,stage:Stage):Promise<'approved'|'ch
   if(review.inputHash!==await stageHash(p,stage))return 'stale';
   return review.decision;
 }
+export type SkippedReview={review:Review;reason:string};
+export async function sortReceipt(p:Project,received:Review[]):Promise<{added:Review[];skipped:SkippedReview[];current:number}>{
+  const added:Review[]=[],skipped:SkippedReview[]=[],known=new Set(p.reviews.map(canonical));let current=0;
+  const byDate=[...p.reviews,...received].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+  for(const review of received){
+    const hash=await stageHash(p,review.stage),key=canonical(review);
+    // After a revision is undone the old inputs match again. A later decision on the other version still replaced this one.
+    const replaced=byDate.slice(byDate.indexOf(review)+1).some(r=>r.stage===review.stage&&r.inputHash!==hash);
+    const reason=review.inputHash!==hash?'made on a different version of the advert':replaced?'a later decision was made on a different version of the advert':undefined;
+    if(!reason)current++;
+    if(known.has(key))continue;
+    known.add(key);
+    if(reason)skipped.push({review,reason});else added.push(review);
+  }
+  return {added,skipped,current};
+}
 export function timelineDuration(p:Project):number{return p.timeline.reduce((sum,s)=>sum+s.duration,0);}
 export function words(text:string):number{return text.trim().split(/\s+/).filter(Boolean).length;}
 export type Finding={code:string;level:'block'|'note';message:string};

@@ -1,7 +1,7 @@
 import {creativeAudit,promptPack} from './creative.ts';
 import path from 'node:path';
 import {readFile,writeFile,mkdir,copyFile} from 'node:fs/promises';
-import {projectSchema,reviewSchema,stageHash,reviewStatus,stages,audit,generationBlockers,timelineDuration,type Stage} from './project.ts';
+import {projectSchema,reviewSchema,stageHash,reviewStatus,sortReceipt,stages,audit,generationBlockers,timelineDuration,type Stage} from './project.ts';
 import {loadProject,saveJson,fileDigest,verifyAssets} from './io.ts';
 import {reserveRequest,recordTask} from './spend.ts';
 import {digest} from './project.ts';
@@ -21,8 +21,14 @@ async function main():Promise<void>{
   if(command==='import-review'){
     if(!args[0])throw Error('Missing review receipt');const bundle=JSON.parse(await readFile(args[0],'utf8')) as {projectId?:unknown;reviews?:unknown};if(bundle.projectId!==p.id)throw Error('Review receipt belongs to a different project');
     if(!Array.isArray(bundle.reviews)||!bundle.reviews.length)throw Error('No review decisions');
-    const reviews=bundle.reviews.map(r=>reviewSchema.parse(r));for(const review of reviews){if(review.inputHash!==await stageHash(p,review.stage))throw Error('Review is stale: '+review.stage);if(Date.parse(review.at)>Date.now()+60_000)throw Error('Review date is in the future');}
-    await saveJson(file,projectSchema.parse({...p,reviews:[...p.reviews,...reviews]}));console.log('Imported review decisions, bound to these exact inputs.');return;
+    const reviews=bundle.reviews.map(r=>reviewSchema.parse(r));if(reviews.some(r=>Date.parse(r.at)>Date.now()+60_000))throw Error('Review date is in the future');
+    const {added,skipped,current}=await sortReceipt(p,reviews);
+    const list=skipped.map(({review:r,reason})=>`\n  ${r.stage}, ${r.decision}, ${r.at}: ${reason}`).join('');
+    if(!current)throw Error('Nothing in this receipt is current for this project file, so nothing was imported.'+list+'\nIf the advert was revised in the browser, download the project there and import the receipt into that file.');
+    if(added.length)await saveJson(file,projectSchema.parse({...p,reviews:[...p.reviews,...added]}));
+    console.log(added.length?`Imported ${added.length} review decision${added.length===1?'':'s'}, bound to these exact inputs:${added.map(r=>`\n  ${r.stage}, ${r.decision}, ${r.at}`).join('')}`:'Nothing new to import. The project already has the current decisions in this receipt.');
+    if(skipped.length)console.log(`Skipped ${skipped.length}:${list}`);
+    return;
   }
   if(command==='import-asset'){
     const [assetId,source]=args;if(!assetId||!source)throw Error('Asset id and source file are required');const asset=p.assets.find(a=>a.id===assetId);if(!asset)throw Error('Unknown asset');
