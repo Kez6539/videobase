@@ -85,14 +85,14 @@ describe('addresses and unsaved words',{concurrency:2},()=>{for(const width of [
 
     // Saving a different form on the same page keeps it.
     await page.fill('[id^=selectionReason]','A clear reason');await page.click('#saveSelectionReason');
-    await page.waitForFunction(()=>document.querySelector('#messages')?.textContent?.includes('reason saved'));
+    await page.waitForFunction(()=>document.querySelector('#ideaAnswer')?.textContent?.includes('reason saved'));
     assert.equal(await page.inputValue(title),'The very late taxi');
 
     await page.dispatchEvent(`.concept-editor:has(${title}) [data-save-concept]`,'click');
-    await page.waitForFunction(()=>document.querySelector('#messages')?.textContent?.includes('Concept saved'));
+    await page.waitForFunction(()=>document.querySelector('#saved-taxi')?.textContent?.includes('Idea saved'));
     assert.equal(await page.inputValue(title),'The very late taxi');assert.ok(await note.isHidden());
 
-    await page.click(`.concept-card:has(${title}) summary`);await page.fill(title,'Changed again');
+    await page.fill(title,'Changed again');
     page.once('dialog',d=>void d.dismiss());await note.getByRole('button').click();assert.equal(await page.inputValue(title),'Changed again');
     page.once('dialog',d=>void d.accept());await note.getByRole('button').click();
     assert.equal(await page.inputValue(title),'The very late taxi');assert.ok(await note.isHidden());
@@ -149,8 +149,8 @@ describe('addresses and unsaved words',{concurrency:2},()=>{for(const width of [
     const premise='[id^=scriptPremise]';
     await page.click('.brief-editor summary');await page.fill(premise,'Only true of the taxi');
     await go(page,taxi,'creative');
-    await page.locator('[data-develop]:not([disabled]):text("Develop this idea")').first().click();
-    await page.waitForFunction(()=>document.querySelector('#messages')?.textContent?.includes('Concept selected'));
+    await page.click('.idea>summary');await page.locator('[data-develop]').first().click();
+    await page.waitForFunction(()=>document.querySelector('#ideaAnswer')?.textContent?.includes('Idea selected'));
     await go(page,taxi,'edit');
     assert.notEqual(await page.inputValue(premise),'Only true of the taxi');
     await page.click('.brief-editor summary');await page.fill(premise,'The other story');await page.click('#saveStory');
@@ -168,11 +168,11 @@ describe('addresses and unsaved words',{concurrency:2},()=>{for(const width of [
     const page=await open(width);await at(page,taxi,'creative');
     const reason='[id^=selectionReason]';
     await page.fill(reason,'Only true of the taxi');
-    await page.locator('[data-develop]:not([disabled]):text("Develop this idea")').first().click();
-    await page.waitForFunction(()=>document.querySelector('#messages')?.textContent?.includes('Concept selected'));
+    await page.click('.idea>summary');await page.locator('[data-develop]').first().click();
+    await page.waitForFunction(()=>document.querySelector('#ideaAnswer')?.textContent?.includes('Idea selected'));
     assert.equal(await page.inputValue(reason),'');
-    await page.click('[data-develop=taxi]');
-    await page.waitForFunction(()=>document.querySelector('.concept-card.chosen [data-develop=taxi]'));
+    await page.click('#idea-taxi>summary');await page.click('[data-develop=taxi]');
+    await page.waitForFunction(()=>document.querySelector('.concept-card.chosen #title-taxi'));
     assert.equal(await page.inputValue(reason),'Only true of the taxi');
     await page.context().close();
   });
