@@ -40,7 +40,7 @@ export function bindCreative(p:Project,changed:(message:string)=>void):void{
  document.querySelectorAll<HTMLButtonElement>('[data-save-concept]').forEach(b=>b.onclick=()=>{
   const x=c.concepts.find(x=>x.id===b.dataset['saveConcept']);if(!x)return;
   const rows=value('dialogue-'+x.id).split('\n').map(s=>s.trim()).filter(Boolean);
-  if(rows.some(s=>s.indexOf(':')<=0)){changed('Write each character line as Speaker: words.');return;}
+  if(rows.some(s=>s.indexOf(':')<=0)){const lines=document.getElementById('dialogue-'+x.id) as HTMLTextAreaElement;lines.setCustomValidity('Write each character line as Speaker: words.');lines.oninput=()=>lines.setCustomValidity('');lines.reportValidity();return;}
   let at=.5;
   x.dialogue=rows.map(row=>{const colon=row.indexOf(':');const text=row.slice(colon+1).trim();const start=at;const duration=Math.max(1.2,text.split(/\s+/).length/2.2);at+=duration+.65;return {speaker:row.slice(0,colon).trim(),text,performance:'Natural conversational delivery; leave the planned beat.',start,end:start+duration};});
   for(const key of ['title','firstFrame','premise','punchline','serviceConnection','visualPayoff','risk'] as const)x[key]=value(key+'-'+x.id);

@@ -70,4 +70,34 @@ test('import comparison names the parts that differ',()=>{
  mine.brief.audience='Newer';mine.script.premise='Newer';
  assert.deepEqual(changedParts(mine,older),['brief','script']);
 });
+test('a save keeps adverts another tab has added or changed since this one opened',()=>{
+ const store=memory(JSON.stringify(good()));
+ const open=()=>{const {projects,unreadable}=loadDrafts(store);return {projects,drafts:trackSaves(store,projects,unreadable)};};
+ const one=open(),two=open();
+ one.projects.push(make('tab-one','Tab One'));one.projects[0]!.brief.audience='Changed in one';one.drafts.save();
+ two.projects.push(make('tab-two','Tab Two'));two.drafts.save();
+ assert.deepEqual(loadDrafts(store).projects.map(p=>p.id).sort(),['first-shop','second-shop','tab-one','tab-two']);
+ assert.equal(loadDrafts(store).projects.find(p=>p.id==='first-shop')!.brief.audience,'Changed in one');
+ assert.deepEqual(two.drafts.unsaved(),[]);assert.equal(two.drafts.kept(),undefined);
+});
+test('an advert changed in two tabs keeps both versions, once, even when the first try fails',()=>{
+ const store=memory(JSON.stringify(good()));
+ const open=()=>{const {projects,unreadable}=loadDrafts(store);return {projects,drafts:trackSaves(store,projects,unreadable)};};
+ const one=open(),two=open();
+ one.projects[0]!.brief.audience='Changed in one';one.drafts.save();
+ two.projects[0]!.brief.audience='Changed in two';
+ store.fill();assert.equal(two.drafts.save(),false);assert.equal(two.projects.length,2);store.clear();
+ two.drafts.save();assert.equal(two.drafts.kept(),'First Shop (other tab)');
+ two.drafts.save();assert.equal(two.drafts.kept(),undefined);
+ const audiences=loadDrafts(store).projects.map(p=>[p.name,p.brief.audience]);
+ assert.equal(audiences.length,3);
+ assert.deepEqual(audiences.filter(([name])=>name!.startsWith('First')),[['First Shop','Changed in two'],['First Shop (other tab)','Changed in one']]);
+});
+test('an invalid edit here does not undo a good save made in another tab',()=>{
+ const store=memory(JSON.stringify(good()));
+ const {projects,unreadable}=loadDrafts(store);const drafts=trackSaves(store,projects,unreadable);
+ const other=good();other[0]!.brief.audience='Changed in one';store.setItem(storeKey,JSON.stringify(other));
+ projects[0]!.name='';drafts.save();
+ assert.equal(loadDrafts(store).projects[0]!.brief.audience,'Changed in one');assert.equal(drafts.unsaved().length,1);
+});
 test('the store name has not changed, so existing drafts are found',()=>assert.equal(storeKey,'videobase.projects.v1'));
