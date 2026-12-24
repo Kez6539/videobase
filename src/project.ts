@@ -3,7 +3,7 @@ import {creativeSchema,creativeAudit,briefAudit,decisionAudit} from './creative.
 
 const id=z.string().regex(/^[a-z0-9][a-z0-9-]*$/);
 const local=z.string().min(1).refine(p=>!p.includes('..')&&!p.includes('\\')&&!p.startsWith('/')&&!/^[A-Za-z]:/.test(p),'Use a relative asset path without traversal');
-const https=z.url().refine(v=>v.startsWith('https://')&&!/[?&](_jwt|token|key|signature)=/i.test(v),'Use a public HTTPS URL without credentials');
+export const https=z.url().refine(v=>v.startsWith('https://')&&!/[?&](_jwt|token|key|signature)=/i.test(v),'Use a public HTTPS URL without credentials');
 const hash=z.string().regex(/^[a-f0-9]{64}$/);
 
 const reference=z.object({url:https.optional(),taskId:z.uuid().optional(),tag:z.string().optional()}).strict().refine(x=>!!x.url||!!x.taskId,'Supply a task id or public reference URL');
@@ -21,13 +21,14 @@ const generationSchema=z.discriminatedUnion('tool',[
 ]);
 export const stages=['brief','script','voice','animatic','spend','final'] as const;
 export type Stage=typeof stages[number];
+export const recordingMethods=['library','existing-recording','reference-recreation','human-recording'] as const;
 export const reviewSchema=z.object({stage:z.enum(stages),inputHash:hash,decision:z.enum(['approved','changes']),reviewer:z.string().min(2),at:z.iso.datetime(),note:z.string().min(5),evidence:z.array(z.string().min(1)).min(1)}).strict();
 export const projectSchema=z.object({
   version:z.literal(1),creative:creativeSchema.optional(),authorization:z.object({mode:z.literal('agent-directed-development'),instruction:z.string().min(10),at:z.iso.datetime(),grantedBy:z.literal('user')}).strict().optional(),id,name:z.string().min(1),status:z.enum(['development','in-review','approved','rejected']),
   brief:z.object({format:z.enum(['acted-comedy','caption-led']).optional(),business:z.string().min(1),product:z.string().min(1),audience:z.string().min(1),problem:z.string().min(1),promise:z.string().min(1),action:z.string().min(1),proof:z.array(z.object({claim:z.string(),source:https})),tone:z.string(),avoid:z.array(z.string())}).strict(),
   brand:z.object({fontFamily:z.string().optional(),fontAsset:id.optional(),sceneLogo:z.object({reels:z.object({x:z.number().nonnegative(),y:z.number().nonnegative(),width:z.number().positive()}).strict(),feed:z.object({x:z.number().nonnegative(),y:z.number().nonnegative(),width:z.number().positive()}).strict()}).strict().optional(),name:z.string(),headline:z.string(),background:z.string().regex(/^#[a-f\d]{6}$/i),accent:z.string().regex(/^#[a-f\d]{6}$/i),ink:z.string().regex(/^#[a-f\d]{6}$/i),logo:local.optional(),cta:z.string(),destination:z.string()}).strict(),
   script:z.object({format:z.enum(['dialogue','caption-led']).optional(),displayCopy:z.array(z.object({text:z.string().min(1),start:z.number().nonnegative(),end:z.number().positive()}).strict()).optional(),premise:z.string(),whyFunny:z.string(),lines:z.array(z.object({speaker:z.string(),text:z.string().min(1),performance:z.string(),start:z.number().nonnegative(),end:z.number().positive(),estimated:z.literal(true).optional()}).strict()),captions:z.array(z.object({kind:z.enum(['dialogue','narration','display']),text:z.string().min(1),start:z.number().nonnegative(),end:z.number().positive()}).strict()),closingCopy:z.string(),closingDelivery:z.string(),pronunciation:z.record(z.string(),z.string())}).strict(),
-  voice:z.object({requireExactSelectedVoice:z.boolean().optional(),referenceName:z.string(),referenceUrl:https.optional(),voiceId:z.string(),direction:z.string(),auditions:z.array(z.object({id,name:z.string(),voiceId:z.string().optional(),url:https,script:z.string(),selected:z.boolean()})),recordingProvenance:z.object({method:z.enum(['library','reference-recreation','human-recording','existing-recording']),referenceVoiceId:z.string().optional(),referenceSHA256:hash.optional(),model:z.string().optional(),reportUrl:https.optional()}).strict().optional(),recordingAsset:id.optional(),recordingUrl:https.optional(),recordingDuration:z.number().positive().optional(),recordingScriptHash:hash.optional()}).strict(),
+  voice:z.object({requireExactSelectedVoice:z.boolean().optional(),referenceName:z.string(),referenceUrl:https.optional(),voiceId:z.string(),direction:z.string(),auditions:z.array(z.object({id,name:z.string(),voiceId:z.string().optional(),url:https,script:z.string(),selected:z.boolean()})),recordingProvenance:z.object({method:z.enum(recordingMethods),recordingSHA256:hash.optional(),referenceVoiceId:z.string().optional(),referenceSHA256:hash.optional(),model:z.string().optional(),reportUrl:https.optional()}).strict().optional(),recordingAsset:id.optional(),recordingUrl:https.optional(),recordingDuration:z.number().positive().optional(),recordingScriptHash:hash.optional()}).strict(),
   assets:z.array(z.object({id,path:local,sha256:hash,kind:z.enum(['video','audio','image','font']),scriptHash:hash.optional(),sourceUrl:https.optional()}).strict()),
   timeline:z.array(z.object({id,label:z.string(),role:z.enum(['setup','process','result','reaction','brand']).optional(),kind:z.enum(['video','still','card']),assetId:id.optional(),sourceStart:z.number().nonnegative().default(0),duration:z.number().positive(),audioUntil:z.number().nonnegative().default(0),spoken:z.boolean().default(false),speed:z.number().min(.5).max(2).default(1),framing:z.object({reels:z.object({x:z.number().nonnegative(),y:z.number().nonnegative(),width:z.number().positive(),height:z.number().positive()}).strict().optional(),feed:z.object({x:z.number().nonnegative(),y:z.number().nonnegative(),width:z.number().positive(),height:z.number().positive()}).strict().optional()}).strict().optional(),purpose:z.string(),voicePlaceholder:z.boolean().default(false)}).strict()).min(1),
   policy:z.object({minEndcardSeconds:z.number().positive(),maxSpokenWpm:z.number().positive(),maxNarrationWpm:z.number().positive().default(135),minReactionSeconds:z.number().nonnegative(),maxCredits:z.number().int().nonnegative().nullable(),voiceStart:z.number().nonnegative()}).strict(),
@@ -168,11 +169,21 @@ export async function generationBlockers(p:Project,now=new Date()):Promise<strin
   return Array.from(new Set(reasons));
 }
 
+// What the evidence says about the attached file. It is never a judgement of how the voice sounds.
+export function recordingIdentity(p:Project):{state:'missing'|'recreated'|'different'|'matching';label:string;text:string}{
+ const {recordingProvenance:evidence,voiceId}=p.voice,file=p.assets.find(a=>a.id===p.voice.recordingAsset);
+ const missing={state:'missing',label:'Voice not confirmed',text:'There is no evidence on file showing whose voice this exact recording is.'} as const;
+ if(!evidence||!file||(evidence.recordingSHA256&&evidence.recordingSHA256!==file.sha256))return missing;
+ if(evidence.method==='reference-recreation')return {state:'recreated',label:'Recreated voice',text:'This read was made by copying a reference voice. It is not the original recording or an official library read.'};
+ if(evidence.method==='human-recording')return {state:'different',label:'Recorded by a person',text:'This is a person reading the words, not a library voice.'};
+ if(!evidence.recordingSHA256||!evidence.reportUrl||!evidence.referenceVoiceId)return missing;
+ if(!voiceId.trim())return {state:'different',label:'No narrator chosen',text:'The evidence names a library voice, but this advert has no chosen narrator to compare it with.'};
+ if(evidence.referenceVoiceId!==voiceId)return {state:'different',label:'Different voice',text:'The evidence for this recording names another voice, not the chosen narrator.'};
+ return {state:'matching',label:'Matches the chosen narrator',text:'The evidence for this exact recording names the chosen narrator’s voice.'};
+}
 export function exactVoiceIdentityFindings(p:Project):Finding[]{
- if(!p.voice.requireExactSelectedVoice)return [];
- const provenance=p.voice.recordingProvenance;
- if(!p.voice.voiceId.trim()||!provenance||!['library','existing-recording'].includes(provenance.method)||provenance.referenceVoiceId!==p.voice.voiceId)return [{code:'voice-exact-selected',level:'block',message:'The exact selected narrator requires a library or existing recording with the matching voice ID. A reference recreation cannot fulfil this requirement.'}];
- return [];
+ if(!p.voice.requireExactSelectedVoice||recordingIdentity(p).state==='matching')return [];
+ return [{code:'voice-exact-selected',level:'block',message:'The exact selected narrator requires a library or existing recording with the matching voice ID, and a supporting record for that exact file. A reference recreation cannot fulfil this requirement.'}];
 }
 export function candidateCoverage(p:Project):Finding[]{
  const findings:Finding[]=exactVoiceIdentityFindings(p);

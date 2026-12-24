@@ -43,10 +43,10 @@ test('an exact narrator requirement rejects a recreated reference while remainin
  p.voice.requireExactSelectedVoice=false;
  assert.ok(!candidateCoverage(p).some(f=>f.code==='voice-exact-selected'));
 });
-test('only library or existing recordings of the selected voice satisfy exact identity',()=>{
- const p=fresh();p.voice.requireExactSelectedVoice=true;
+test('only library or existing recordings of the selected voice satisfy exact identity',async()=>{
+ const p=await ready();p.voice.requireExactSelectedVoice=true;
  for(const method of ['library','existing-recording'] as const){
-  p.voice.recordingProvenance={method,referenceVoiceId:p.voice.voiceId};
+  p.voice.recordingProvenance={method,referenceVoiceId:p.voice.voiceId,recordingSHA256:'a'.repeat(64),reportUrl:'https://example.com/record.json'};
   assert.ok(!candidateCoverage(p).some(f=>f.code==='voice-exact-selected'));
   p.voice.recordingProvenance.referenceVoiceId='another-voice';
   assert.ok(candidateCoverage(p).some(f=>f.code==='voice-exact-selected'));
