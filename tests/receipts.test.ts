@@ -62,6 +62,22 @@ describe('importing a review receipt',{concurrency:3},()=>{
   const p=fresh();p.reviews=[later];
   await using(p,async(send,saved,text)=>{const before=await text();assert.equal((await send([old])).code,1);assert.equal(await text(),before);});
  });
+ test('says when the newest feedback did not reach this file, even if another stage did',async()=>{
+  const brief=await decide(fresh(),'brief','approved',ago(30)),old=await decide(fresh(),'script','approved',ago(20)),now=await decide(revised(),'script','changes',ago(10));
+  for(const held of [[],[brief],[brief,old]]){
+   const p=fresh();p.reviews=held;
+   await using(p,async(send)=>{
+    const {code,stdout,stderr}=await send([brief,old,now]);assert.equal(code,0,stderr);
+    assert.match(stdout,/The newest decision on script is not in this project file\.[^]*download the project/);assert.doesNotMatch(stdout,/already has the current decisions/);
+   });
+  }
+  const p=revised();p.reviews=[now];
+  await using(p,async(send)=>assert.doesNotMatch((await send([old,now])).stdout,/newest decision/));
+ });
+ test('a refusal gives the reason even when the project already holds the old decision',async()=>{
+  const old=await decide(fresh(),'script','approved',ago(20)),p=revised();p.reviews=[old];
+  await using(p,async(send)=>{const {code,stderr}=await send([old]);assert.equal(code,1);assert.ok(stderr.includes(`script, approved, ${old.at}: made on a different version`));});
+ });
  test('refuses another project, a future date and a receipt with nothing current, and changes nothing',async()=>{
   const now=await decide(revised(),'script','approved',ago(10)),old=await decide(fresh(),'script','approved',ago(20));
   const future=await decide(revised(),'brief','approved',ago(-60)),oldFuture=await decide(fresh(),'script','changes',ago(-60));

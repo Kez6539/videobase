@@ -22,12 +22,14 @@ async function main():Promise<void>{
     if(!args[0])throw Error('Missing review receipt');const bundle=JSON.parse(await readFile(args[0],'utf8')) as {projectId?:unknown;reviews?:unknown};if(bundle.projectId!==p.id)throw Error('Review receipt belongs to a different project');
     if(!Array.isArray(bundle.reviews)||!bundle.reviews.length)throw Error('No review decisions');
     const reviews=bundle.reviews.map(r=>reviewSchema.parse(r));if(reviews.some(r=>Date.parse(r.at)>Date.now()+60_000))throw Error('Review date is in the future');
-    const {added,skipped,current}=await sortReceipt(p,reviews);
+    const {added,skipped,current,missed}=await sortReceipt(p,reviews);
     const list=skipped.map(({review:r,reason})=>`\n  ${r.stage}, ${r.decision}, ${r.at}: ${reason}`).join('');
-    if(!current)throw Error('Nothing in this receipt is current for this project file, so nothing was imported.'+list+'\nIf the advert was revised in the browser, download the project there and import the receipt into that file.');
+    const revised='If the advert was revised in the browser, download the project there and import the receipt into that file.';
+    if(!current)throw Error('Nothing in this receipt is current for this project file, so nothing was imported.'+list+'\n'+revised);
     if(added.length)await saveJson(file,projectSchema.parse({...p,reviews:[...p.reviews,...added]}));
-    console.log(added.length?`Imported ${added.length} review decision${added.length===1?'':'s'}, bound to these exact inputs:${added.map(r=>`\n  ${r.stage}, ${r.decision}, ${r.at}`).join('')}`:'Nothing new to import. The project already has the current decisions in this receipt.');
+    console.log(added.length?`Imported ${added.length} review decision${added.length===1?'':'s'}, bound to these exact inputs:${added.map(r=>`\n  ${r.stage}, ${r.decision}, ${r.at}`).join('')}`:'Nothing new to import.'+(missed.length?'':' The project already has the current decisions in this receipt.'));
     if(skipped.length)console.log(`Skipped ${skipped.length}:${list}`);
+    if(missed.length)console.log(`The newest decision on ${missed.join(' and ')} is not in this project file. ${revised}`);
     return;
   }
   if(command==='import-asset'){

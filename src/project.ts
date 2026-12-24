@@ -75,20 +75,21 @@ export async function reviewStatus(p:Project,stage:Stage):Promise<'approved'|'ch
   return review.decision;
 }
 export type SkippedReview={review:Review;reason:string};
-export async function sortReceipt(p:Project,received:Review[]):Promise<{added:Review[];skipped:SkippedReview[];current:number}>{
-  const added:Review[]=[],skipped:SkippedReview[]=[],known=new Set(p.reviews.map(canonical));let current=0;
-  const byDate=[...p.reviews,...received].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
-  for(const review of received){
-    const hash=await stageHash(p,review.stage),key=canonical(review);
+export async function sortReceipt(p:Project,received:Review[]):Promise<{added:Review[];skipped:SkippedReview[];current:number;missed:Stage[]}>{
+  const held=new Set(p.reviews.map(canonical)),unique=[...new Map(received.map(r=>[canonical(r),r])).values()];
+  const added:Review[]=[],older:SkippedReview[]=[],missed:Stage[]=[];let current=0;
+  const byDate=[...p.reviews,...unique].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+  for(const review of unique){
+    const hash=await stageHash(p,review.stage),isNew=!held.has(canonical(review));
+    const later=byDate.slice(byDate.indexOf(review)+1).filter(r=>r.stage===review.stage);
     // After a revision is undone the old inputs match again. A later decision on the other version still replaced this one.
-    const replaced=byDate.slice(byDate.indexOf(review)+1).some(r=>r.stage===review.stage&&r.inputHash!==hash);
-    const reason=review.inputHash!==hash?'made on a different version of the advert':replaced?'a later decision was made on a different version of the advert':undefined;
-    if(!reason)current++;
-    if(known.has(key))continue;
-    known.add(key);
-    if(reason)skipped.push({review,reason});else added.push(review);
+    const reason=review.inputHash!==hash?'made on a different version of the advert':later.some(r=>r.inputHash!==hash)?'a later decision was made on a different version of the advert':undefined;
+    if(!reason){current++;if(isNew)added.push(review);continue;}
+    older.push({review,reason});
+    if(isNew&&!later.length)missed.push(review.stage);
   }
-  return {added,skipped,current};
+  // A refusal explains every decision. Otherwise the ones the project already holds need no mention.
+  return {added,skipped:current?older.filter(({review})=>!held.has(canonical(review))):older,current,missed};
 }
 export function timelineDuration(p:Project):number{return p.timeline.reduce((sum,s)=>sum+s.duration,0);}
 export function words(text:string):number{return text.trim().split(/\s+/).filter(Boolean).length;}

@@ -16,8 +16,8 @@ const decide=async(page:Page,decision:string,note:string,count:number)=>{
   await page.waitForFunction(n=>document.querySelectorAll('.history article').length===n,count);
 };
 
-test('a corrected decision reaches the project once, however often its receipt is imported',async()=>{
-  const dir=await mkdtemp(path.join(tmpdir(),'videobase-round-trip-')),page=await open(1440);
+for(const width of [1440,390])test(`a corrected decision reaches the project once, however often its receipt is imported (${width})`,async()=>{
+  const dir=await mkdtemp(path.join(tmpdir(),'videobase-round-trip-')),page=await open(width);
   try{
     const file=path.join(dir,'project.json'),receipt=path.join(dir,'reviews.json');
     const read=async()=>projectSchema.parse(JSON.parse(await readFile(file,'utf8')));
@@ -28,7 +28,7 @@ test('a corrected decision reaches the project once, however often its receipt i
     await page.waitForFunction(()=>document.body.innerText.includes('Direction saved.'));
     await go(page,taxi,'review');
     await download(page,'#downloadProject',file);
-    await decide(page,'approved','The shorter ending works.',2);await picture(page,'receipt-history',1440);
+    await decide(page,'approved','The shorter ending works.',2);await picture(page,'receipt-history',width);
     await download(page,'#downloadReviews',receipt);
 
     const revised=await read();assert.equal(revised.reviews.length,1);
