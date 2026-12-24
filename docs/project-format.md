@@ -26,6 +26,12 @@ The source repository is public. Keep local media and account data in ignored `.
 Candidate checks include decode, dimensions, duration and audio sample rate. Loudness is normalized during rendering. A technical report does not certify performance, typography, humour, lip sync or visual continuity. Human review remains explicit.
 
 
+## Status
+
+status is development, in-review, approved or rejected. The workbench shows it at the top of every step. It says approved only while the final review of these exact files is current.
+
+When an advert is rejected, set status to rejected and write why in preview.animaticNote, starting with "Rejected". That reason is shown at the top and given when filming directions are refused. A rejected advert has no filming directions, from the workbench or prompt-pack. Its films stay on the review step. The same check refuses an acted-comedy brief whose script is caption-led or has fewer than two speakers. A caption-led script is fine when the brief does not ask for acted comedy.
+
 ## Creative development
 
 creative records alternatives, selectionReason, service truth, continuity references, rejected-cut lessons, process/result coverage and spokenClose (businessName, service, action). The chosen dialogue must match script.lines; the complete closing copy must match script.closingCopy.

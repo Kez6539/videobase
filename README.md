@@ -105,7 +105,7 @@ npm run build
 npm run test:browser
 ```
 
-The browser tests cover addresses, unsaved words, the ideas page, text size, contrast and tap height at 1440 and 390 wide, and the top bar from 320 to 1440. It uses the installed Chrome, or the one named in `CHROME_PATH`, and blocks every outside address.
+The browser tests cover addresses, unsaved words, the ideas page, the status shown for each advert, text size, contrast and tap height at 1440 and 390 wide, and the top bar from 320 to 1440. It uses the installed Chrome, or the one named in `CHROME_PATH`, and blocks every outside address.
 
 The tests cover creative/script consistency, produced service coverage, branded narration, development authority, unlimited budgeting, quote-refresh duplicates, stale approvals, wrong voice scripts, rushed lines, missing reaction time, short closes, duplicate and concurrent reservations, cap enforcement, task receipts and asset boundaries. GitHub Actions runs the checks and static build on `main`. Playback review evidence counts the union of audible, visible, normal-speed intervals; looping one fragment or seeking cannot inflate coverage.
 
