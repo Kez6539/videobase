@@ -2,7 +2,8 @@ import {z} from 'zod';
 
 const line = z.object({
   speaker:z.string(), text:z.string(), performance:z.string(),
-  start:z.number().nonnegative(), end:z.number().positive()
+  start:z.number().nonnegative(), end:z.number().positive(),
+  estimated:z.literal(true).optional()
 }).strict();
 export const creativeSchema=z.object({
   version:z.literal(1),
@@ -65,6 +66,12 @@ export function creativeAudit(p:CreativeContext):CreativeFinding[]{
       if(!chosen.displayCopy?.length||JSON.stringify(chosen.displayCopy)!==JSON.stringify(p.script.displayCopy))block('caption-copy','The selected visible copy must match the caption-led script.');
     }
     if(JSON.stringify(chosen.dialogue.map(x=>[x.speaker,x.text]))!==JSON.stringify(p.script.lines.map(x=>[x.speaker,x.text])))block('concept-script-mismatch','The selected concept and production dialogue disagree. Keep one exact script.');
+  }
+  const estimated=p.script.lines.filter(l=>l.estimated);
+  if(estimated.length)out.push({code:'line-timing',level:'note',message:'Estimated timing. Check against the take: '+estimated.map(l=>'“'+l.text+'”').join(', ')});
+  for(const [i,l] of p.script.lines.entries()){
+    const next=p.script.lines[i+1];
+    if(next&&(l.estimated||next.estimated)&&l.end>next.start)block('line-room','Shorten “'+l.text+'” or change the line times in the project file. There is no room for it before “'+next.text+'”');
   }
   for(const role of ['process','result'] as const){
     if(!c.coverage.some(s=>s.role===role&&s.description.trim()&&s.reference.trim()))block('coverage-'+role,'Plan a concrete '+role+' shot with a continuity reference.');
