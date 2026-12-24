@@ -64,7 +64,8 @@ describe('evidence of who made the narrator recording',{concurrency:4},()=>{
   for(const [flags,why] of [
    [['--voice-id',adam],/--method/],[['--method','library','--record',record],/--voice-id/],[['--method','library','--voice-id',' ','--record',record],/--voice-id/],
    [['--method','library','--voice-id',adam],/--record/],[['--method','official','--voice-id',adam,'--record',record],/library, existing-recording, reference-recreation or human-recording/],
-   [['--method','library','--voice-id',adam,'--record','http://example.com/a'],/https:\/\//],[['--methd','library'],/--methd/]
+   [['--method','library','--voice-id',adam,'--record','http://example.com/a'],/https:\/\//],[['--methd','library'],/--methd/],
+   [['library',adam,record],/--method, --voice-id and --record/]
   ] as const){const r=await run('attach-voice','one.wav',url,...flags);assert.equal(r.code,1,flags.join(' '));assert.match(r.stderr,why);assert.equal(await text(),before);}
  }));
  test('evidence that does not name this exact file, or has no record, does not pass',()=>using(taxi,async({attach})=>{
@@ -76,6 +77,8 @@ describe('evidence of who made the narrator recording',{concurrency:4},()=>{
   const sha=fileDigest(Buffer.from('dummy audio one'));p.assets.find(a=>a.id==='brand-voice')!.sha256=sha;
   return using(p,async({attach})=>{
    assert.deepEqual((await attach('one',...evidence('reference-recreation'))).voice.recordingProvenance,{...before,reportUrl:record,recordingSHA256:sha});
+   // Another voice's reference hash and model do not describe this one.
+   assert.deepEqual((await attach('one',...evidence('reference-recreation','another-voice'))).voice.recordingProvenance,{method:'reference-recreation',referenceVoiceId:'another-voice',reportUrl:record,recordingSHA256:sha});
    assert.equal((await attach('two')).voice.recordingProvenance,undefined);
   });
  });

@@ -40,8 +40,9 @@ async function main():Promise<void>{
     await saveJson(file,p);console.log('Imported '+assetId+'. Earlier reviews affected by its contents are stale.'+(newVoice?' The preview, length and voice evidence belonged to the old recording, so they were removed. Use attach-voice to add them for this one.':''));return;
   }
   if(command==='attach-voice'){
-    const {positionals:[source,url],values}=parseArgs({args,allowPositionals:true,options:{method:{type:'string'},'voice-id':{type:'string'},record:{type:'string'}}});
+    const {positionals:[source,url,...extra],values}=parseArgs({args,allowPositionals:true,options:{method:{type:'string'},'voice-id':{type:'string'},record:{type:'string'}}});
     if(!source||!url)throw Error('Supply the recording file and its public HTTPS preview URL');
+    if(extra.length)throw Error(`Not understood: ${extra.join(' ')}. Give the evidence with --method, --voice-id and --record, and put quotes round a file name with spaces`);
     const method=recordingMethods.find(m=>m===values.method),voiceId=values['voice-id']?.trim(),record=values.record;
     if(Object.keys(values).length){
       if(!method)throw Error('Say how the recording was made with --method: library, existing-recording, reference-recreation or human-recording');
@@ -52,7 +53,7 @@ async function main():Promise<void>{
     const {stdout}=await promisify(execFile)(process.env['FFPROBE_PATH']??'ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',path.resolve(source)],{windowsHide:true});const duration=Number(stdout.trim());if(!Number.isFinite(duration)||duration<=0)throw Error('Could not measure the voice recording');
     const relative=`.videobase/assets/${p.id}/voice-${sha256.slice(0,16)}${ext}`;
     const held=p.assets.find(a=>a.id===p.voice.recordingAsset)?.sha256===sha256?p.voice.recordingProvenance:undefined;
-    const recordingProvenance=method?{...(held?.method===method?held:{}),method,referenceVoiceId:voiceId,reportUrl:record,recordingSHA256:sha256}:held;
+    const recordingProvenance=method?{...(held?.method===method&&(held.referenceVoiceId??voiceId)===voiceId?held:{}),method,referenceVoiceId:voiceId,reportUrl:record,recordingSHA256:sha256}:held;
     const next=projectSchema.parse({...p,assets:[...p.assets.filter(a=>a.id!=='brand-voice'),{id:'brand-voice',path:relative,sha256,kind:'audio'}],voice:{...p.voice,recordingProvenance,recordingAsset:'brand-voice',recordingUrl:url,recordingDuration:duration,recordingScriptHash:await digest(p.script.closingCopy)}});
     await mkdir(path.dirname(relative),{recursive:true});await copyFile(source,relative);await saveJson(file,next);const {label,text}=recordingIdentity(next);console.log(`Recording attached and timed.\n${label}. ${text}\nIt still needs a listening review.`);return;
   }
