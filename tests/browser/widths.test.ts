@@ -49,6 +49,8 @@ describe('top area',{concurrency:3},()=>{
       await reachable(page,width);await picture(page,`long-name-${kind}`,width);
     }
     await load('unbroken',{product:'Changed'});await page.waitForSelector('#importDialog[open]');await fits(page);
+    await page.tap('#importCancel');await page.tap('#newProject');await page.fill('#newName',names.unbroken);await page.fill('#newProduct','M'.repeat(100));
+    await page.tap('#newForm [type=submit]');await page.waitForFunction(()=>location.hash.endsWith('/creative'));await reachable(page,width);
     await page.context().close();
   });
 
