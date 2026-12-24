@@ -35,7 +35,8 @@ describe('filming directions',{concurrency:3},()=>{
   }finally{await rm(dir,{recursive:true,force:true});}
  });
  test('rejection and the wrong format each refuse on their own',()=>{
-  const turnedDown=acted();turnedDown.status='rejected';assert.throws(()=>promptPack(turnedDown),/rejected, and its file does not say why/);
+  const turnedDown=acted();turnedDown.status='rejected';assert.throws(()=>promptPack(turnedDown),/no reason is marked in its file/);
+  turnedDown.preview.animaticNote='Rejected by Keiron: the voice is too fast';assert.throws(()=>promptPack(turnedDown),/the voice is too fast\. Keep it to compare/);
   const swapped=captionLed();swapped.brief.format='acted-comedy';assert.throws(()=>promptPack(swapped),/requires an acted comedy exchange/);
   const noIdeas=rejected();delete noIdeas.creative;assert.throws(()=>promptPack(noIdeas),/Rejected by Keiron/);
  });
@@ -57,6 +58,6 @@ test('each status has its own words, and only a current final approval reads as 
  p.status='approved';assert.equal(await label(),'Approval not current');assert.match((await projectStatus(p)).reason!,/no current final approval/);
  await approveFinal(p);assert.deepEqual(await projectStatus(p),{label:'Approved'});
  p.brand.headline+=' Changed';assert.equal(await label(),'Approval not current');
- p.status='rejected';await approveFinal(p);assert.equal(await label(),'Rejected');assert.match((await projectStatus(p)).reason!,/does not say why/);
+ p.status='rejected';await approveFinal(p);assert.equal(await label(),'Rejected');assert.match((await projectStatus(p)).reason!,/no reason is marked/);
  assert.deepEqual(await projectStatus(rejected()),{label:'Rejected',reason:visual.preview.animaticNote});
 });

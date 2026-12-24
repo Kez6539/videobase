@@ -68,12 +68,12 @@ export function briefAudit(p:Pick<CreativeContext,'brief'|'brand'>):CreativeFind
 // A rejected project keeps the reason in its edit note, starting "Rejected".
 export function rejectionReason(p:Pick<CreativeContext,'preview'>):string{
   const note=p.preview.animaticNote.trim();
-  return /^rejected\b/i.test(note)?note:'This advert was rejected, and its file does not say why.';
+  return /^rejected\b/i.test(note)?note:'This advert was rejected, but no reason is marked in its file.';
 }
 // What Keiron turned down or asked for. Every check and export starts here.
 export function decisionAudit(p:CreativeContext):CreativeFinding[]{
   const out:CreativeFinding[]=[];
-  if(p.status==='rejected')out.push({code:'project-rejected',level:'block',message:rejectionReason(p)+' Keep it to compare and develop a new advert.'});
+  if(p.status==='rejected')out.push({code:'project-rejected',level:'block',message:rejectionReason(p).replace(/[^.!?]$/,'$&.')+' Keep it to compare and develop a new advert.'});
   if(p.brief.format==='acted-comedy'){
     if(p.script.format==='caption-led')out.push({code:'brief-format',level:'block',message:'This brief requires an acted comedy exchange. A caption-led alternative does not fulfil it.'});
     else if(new Set(p.script.lines.map(l=>l.speaker)).size<2)out.push({code:'brief-format',level:'block',message:'This brief requires an acted comedy exchange. Write lines for at least two characters.'});

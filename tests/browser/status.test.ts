@@ -39,6 +39,18 @@ describe('status and filming directions',{concurrency:2},()=>{for(const width of
   await load(page,caption);assert.equal(await status().innerText(),'In development');assert.match((await directions(page)).scene,/Caption-led opening still/);
   const approved=example(taxi);approved.id='approved-x1';approved.name='Approved in the file';approved.status='approved';
   await load(page,approved);assert.equal(await status().innerText(),'Approval not current');assert.match(await page.innerText('.status-reason'),/no current final approval/);await picture(page,'approval',width);
+  const unmarked=example(taxi);unmarked.id='unmarked-x1';unmarked.name='Turned down in other words';unmarked.status='rejected';unmarked.preview.animaticNote='Keiron turned this down: the voice is too fast';
+  await load(page,unmarked);assert.match(await page.innerText('.status-reason'),/no reason is marked in its file/);
+  await go(page,unmarked.id,'edit');assert.match(await page.innerText('main .section-heading'),/the voice is too fast/);await picture(page,'unmarked-edit',width);
+  // The file of the rejected cut from before it was turned down, brought back in.
+  const earlier=example(rejected);earlier.status='development';delete earlier.brief.format;earlier.preview.animaticNote='Caption-led visual alternative.';
+  for(const choice of ['#importBoth','#importReplace']){
+    const chooser=page.waitForEvent('filechooser');await page.click('#importProject');
+    await (await chooser).setFiles({name:'earlier.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(earlier))});
+    await page.click(choice);await page.waitForFunction(()=>document.querySelector('h1')?.textContent?.includes('rejected silent'));
+    await page.click('[data-tab=creative]');await page.waitForSelector('#exportPromptPack');
+    assert.equal(await status().innerText(),'Rejected',choice);assert.match(await page.innerText('.status-reason'),why);assert.ok(await page.isDisabled('#exportPromptPack'));
+  }
   await page.click('#newProject');await page.fill('#newName','Signal Yard');await page.fill('#newProduct','Business mobiles');await page.click('#newForm .primary');
   await page.waitForFunction(()=>document.querySelector('h1')?.textContent==='Signal Yard');assert.equal(await status().innerText(),'In development');
   await page.context().close();
