@@ -1,37 +1,8 @@
-import {after,before,describe,test} from 'node:test';
+import {describe,test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {createServer,type ViteDevServer} from 'vite';
-import {chromium,type Browser,type Page} from 'playwright-core';
+import type {Page} from 'playwright-core';
+import {at,example,fits,go,open,other,pick,picture,steps,taxi,url} from './setup.ts';
 
-const taxi='defined-detail-taxi',steps=['creative','reference','voice','edit','review'];
-const example=(name:string)=>JSON.parse(readFileSync(new URL(`../../examples/${name}.json`,import.meta.url),'utf8'));
-const other=example('defined-detail-colour').id as string;
-const shots=process.env['SCREENSHOTS'];
-let server:ViteDevServer,browser:Browser,url:string;
-
-before(async()=>{
-  server=await createServer({logLevel:'error',server:{port:0,host:'127.0.0.1',watch:null}});
-  await server.listen();url=server.resolvedUrls!.local[0]!;
-  browser=await chromium.launch(process.env['CHROME_PATH']?{executablePath:process.env['CHROME_PATH']}:{channel:'chrome'});
-  // The first load compiles the page, so do it once before the tests share the server.
-  await (await open(1440)).context().close();
-});
-after(async()=>{await browser?.close();await server?.close();});
-
-async function open(width:number,hash=''):Promise<Page>{
-  const context=await browser.newContext({viewport:{width,height:width>800?900:844}});
-  context.setDefaultTimeout(15000);
-  await context.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
-  const page=await context.newPage();
-  await page.goto(url+hash);await page.waitForSelector('main');
-  return page;
-}
-const at=(page:Page,project:string,step:string)=>page.waitForFunction(([p,s])=>location.hash===`#${p}/${s}`&&document.querySelector('nav .active')?.getAttribute('data-tab')===s&&(document.querySelector('#projectSelect') as HTMLSelectElement).value===p,[project,step] as const);
-const go=async(page:Page,project:string,step:string)=>{await page.click(`[data-tab=${step}]`);await at(page,project,step);};
-const pick=async(page:Page,project:string,step:string)=>{await page.selectOption('#projectSelect',project);await at(page,project,step);};
-const picture=async(page:Page,name:string,width:number)=>{if(shots)await page.screenshot({path:`${shots}-${name}-${width}.png`});};
-const fits=async(page:Page)=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'the page scrolls sideways');
 const title='#title-taxi';
 // Plain text, because the test compiler adds a helper that the page does not have.
 const refuseSaves=(page:Page)=>page.evaluate(`{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(this===localStorage)throw new DOMException('full','QuotaExceededError');set.call(this,k,v);};window.unblock=()=>{Storage.prototype.setItem=set;};}`);
