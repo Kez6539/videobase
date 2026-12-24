@@ -18,7 +18,7 @@ Choose the best-supported concept and explain what its alternatives lose. This i
 
 Plan setup, actual service in progress, finished result, reaction and brand close. Anchor repeated cars, people and locations to references. Keep body geometry, wheels, paint, clothes and studio consistent. Generated before/after footage is illustrative, not evidence of actual customer work.
 
-Show physically plausible foam, water and tool contact. Never wipe abrasive dry grime across paint. Prefer crisp real-looking reflections and clean glass to animated star sparkles. Inspect hands, cloths, spray contact, wheels and continuity at phone size.
+Show physically plausible people, tools and materials. For car cleaning that means foam, water and spray contact; never wipe abrasive dry grime across paint. Prefer crisp real-looking reflections and clean glass to animated star sparkles. Inspect hands, cloths, spray contact, wheels and continuity at phone size.
 
 Choose duration from the performance and useful coverage. Do not accelerate or discard dialogue to force a ten-second template. Reactions should land; empty footage should be removed.
 
