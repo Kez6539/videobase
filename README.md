@@ -15,6 +15,8 @@ npm run dev
 
 The workbench has five views: ideas and service, reference comparison, voice and script, pacing study, and review decisions with the credit lock. It supports new business drafts, project imports/exports and local decision history. Existing voice previews do not incur generation credits.
 
+The address names the project and the step, so refresh, Back, Forward and a copied link all return to the same place. A link does not carry the draft: on another device the page says it is missing and asks for the exported file. A link to one of the supplied projects opens that browser's own copy. Words typed but not saved are kept in the current tab, marked "Not saved yet", until they are saved or discarded.
+
 The page is static. Notes stay in the current browser until exported. Download the project or review receipt to preserve the decision in the repository. If a saved advert cannot be opened, the others still load and the broken one is kept for download. If a save fails, the page says so and offers the file. A refused review, brief or story keeps what was typed and gives the reason beside the button. Work saved in another tab is kept, and an advert changed in both is kept twice. Importing an advert you already have asks whether to keep both, replace yours or cancel. There are no account credentials, billing access or generation calls in the web app.
 
 ## The actual workflow
@@ -100,7 +102,10 @@ npm run vb -- release examples/your-project.json
 ```sh
 npm run check
 npm run build
+npm run test:browser
 ```
+
+The browser test covers addresses and unsaved words at 1440 and 390 wide. It uses the installed Chrome, or the one named in `CHROME_PATH`, and blocks every outside address.
 
 The tests cover creative/script consistency, produced service coverage, branded narration, development authority, unlimited budgeting, quote-refresh duplicates, stale approvals, wrong voice scripts, rushed lines, missing reaction time, short closes, duplicate and concurrent reservations, cap enforcement, task receipts and asset boundaries. GitHub Actions runs the checks and static build on `main`. Playback review evidence counts the union of audible, visible, normal-speed intervals; looping one fragment or seeking cannot inflate coverage.
 
