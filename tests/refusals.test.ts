@@ -69,5 +69,7 @@ test('story timings are refused when blank or out of range',()=>{
  assert.match(storyRefusal('99','12')!,/4\.4 to 15/);
  assert.match(storyRefusal('5',' ')!,/narrator/i);
  assert.match(storyRefusal('5','-1')!,/narrator/i);
+ assert.equal(storyRefusal('5','60'),undefined);
+ assert.match(storyRefusal('5','121')!,/0 to 60/);
  const both=storyRefusal('','')!;assert.match(both,/closing card/i);assert.match(both,/narrator/i);
 });

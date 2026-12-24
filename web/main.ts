@@ -90,7 +90,14 @@ function saveNotice(message:string):void{notice=save(message);void draw();}
 function answer(id:string,text:string,saved=false):void{
   const box=document.getElementById(id);if(!box)return;
   if(notice){notice='';showMessages();}
-  box.textContent=text;box.classList.toggle('saved',saved);box.hidden=false;box.focus();
+  box.textContent=text;box.classList.toggle('saved',saved);box.hidden=false;
+  box.focus({preventScroll:true});box.scrollIntoView({block:'center'});
+}
+async function saveBeside(id:string,message:string,kept='Your words are still in the form.'):Promise<void>{
+  const project=current,text=save(message),saved=!drafts.problem()&&!drafts.unsaved().includes(project);
+  notice='';await draw();
+  const editor=document.getElementById(id)?.closest('details');if(editor)editor.open=true;
+  answer(id,saved?text:`This browser could not save that. ${kept} The message at the top says what to do.`,saved);
 }
 function bindMessages():void{
   document.querySelectorAll<HTMLButtonElement>('[data-download-unsaved]').forEach(b=>b.onclick=()=>download(b.dataset['downloadUnsaved']+'.json',projects.find(p=>p.id===b.dataset['downloadUnsaved'])));
@@ -101,8 +108,8 @@ function bindMessages():void{
 function bind():void{
   bindMessages();
   bindCreative(current,saveNotice);
-  document.getElementById('saveBrief')?.addEventListener('click',()=>{const next=structuredClone(current);for(const [key,id] of [['audience','briefAudience'],['problem','briefProblem'],['promise','briefPromise'],['action','briefAction'],['tone','briefTone']] as const)next.brief[key]=(document.getElementById(id) as HTMLTextAreaElement).value.trim();for(const [key,id] of [['headline','brandHeadline'],['cta','brandCta'],['destination','brandDestination']] as const)next.brand[key]=(document.getElementById(id) as HTMLTextAreaElement).value.trim();const source=(document.getElementById('briefSource') as HTMLInputElement).value.trim();next.brief.proof=source?[{claim:next.brief.promise,source}]:[];const refused=briefRefusal(next);if(refused){answer('briefReason',refused);return;}Object.assign(current,projectSchema.parse(next));saveNotice('Brief saved. Reviews are checked against these inputs.');});
-  document.getElementById('saveStory')?.addEventListener('click',()=>{const text=(id:string)=>(document.getElementById(id) as HTMLInputElement|HTMLTextAreaElement).value;const refused=storyRefusal(text('closeDuration'),text('voiceEntry'));if(refused){answer('storyReason',refused);return;}current.script.premise=text('scriptPremise');current.script.whyFunny=text('scriptReason');const last=current.timeline.at(-1);if(last?.kind==='card')last.duration=Number(text('closeDuration'));current.policy.voiceStart=Number(text('voiceEntry'));saveNotice('Edit direction saved. Re-render the pacing study before approving a changed timeline.');});
+  document.getElementById('saveBrief')?.addEventListener('click',()=>{const next=structuredClone(current);for(const [key,id] of [['audience','briefAudience'],['problem','briefProblem'],['promise','briefPromise'],['action','briefAction'],['tone','briefTone']] as const)next.brief[key]=(document.getElementById(id) as HTMLTextAreaElement).value.trim();for(const [key,id] of [['headline','brandHeadline'],['cta','brandCta'],['destination','brandDestination']] as const)next.brand[key]=(document.getElementById(id) as HTMLTextAreaElement).value.trim();const source=(document.getElementById('briefSource') as HTMLInputElement).value.trim();next.brief.proof=source?[{claim:next.brief.promise,source}]:[];const refused=briefRefusal(next);if(refused){answer('briefReason',refused);return;}Object.assign(current,projectSchema.parse(next));void saveBeside('briefReason','Brief saved. Reviews are checked against these inputs.');});
+  document.getElementById('saveStory')?.addEventListener('click',()=>{const text=(id:string)=>(document.getElementById(id) as HTMLInputElement|HTMLTextAreaElement).value;const refused=storyRefusal(text('closeDuration'),text('voiceEntry'));if(refused){answer('storyReason',refused);return;}current.script.premise=text('scriptPremise');current.script.whyFunny=text('scriptReason');const last=current.timeline.at(-1);if(last?.kind==='card')last.duration=Number(text('closeDuration'));current.policy.voiceStart=Number(text('voiceEntry'));void saveBeside('storyReason','Edit direction saved. Re-render the pacing study before approving a changed timeline.');});
   document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset['tab']!;notice='';void draw();});
   document.querySelector<HTMLSelectElement>('#projectSelect')!.onchange=ev=>{current=projects.find(p=>p.id===(ev.target as HTMLSelectElement).value)!;notice='';void draw();};
   for(const id of ['exportTop','downloadProject'])document.getElementById(id)?.addEventListener('click',()=>download(current.id+'.json',current));
@@ -110,7 +117,7 @@ function bind():void{
   document.getElementById('saveVoice')?.addEventListener('click',()=>{current.script.closingCopy=(document.getElementById('closingCopy') as HTMLTextAreaElement).value;current.script.closingDelivery=(document.getElementById('closingDelivery') as HTMLTextAreaElement).value;current.voice.direction=(document.getElementById('voiceDirection') as HTMLTextAreaElement).value;saveNotice('Direction saved. Earlier reviews are checked against the changed inputs.');});
   document.querySelectorAll<HTMLButtonElement>('[data-voice]').forEach(b=>b.onclick=()=>{const a=current.voice.auditions.find(v=>v.id===b.dataset['voice'])!;current.voice.auditions.forEach(v=>v.selected=v.id===a.id);current.voice.referenceName=a.name;current.voice.referenceUrl=a.url;current.voice.voiceId=a.voiceId??'';saveNotice('Reference selected. This does not approve a new voice recording.');});
   document.querySelectorAll<HTMLButtonElement>('[data-seek]').forEach(b=>b.onclick=()=>{const v=document.querySelector<HTMLVideoElement>('.study-player video');if(v){v.currentTime=Number(b.dataset['seek']);void v.play().catch(()=>{notice='Use the video play button to start playback.';});}});
-  const all=[...document.querySelectorAll<HTMLMediaElement>('video,audio')];for(const m of all){let last=0;const playbackKey=evidenceKey(m.dataset['evidence']??'Media');m.addEventListener('play',()=>{all.filter(x=>x!==m).forEach(x=>x.pause());last=m.currentTime;});m.addEventListener('timeupdate',()=>{const delta=m.currentTime-last;last=m.currentTime;if(!m.paused&&!m.muted&&m.volume>0&&m.playbackRate===1&&document.visibilityState==='visible'&&delta>0&&delta<1.5){const ranges=recordPlayback(heardRanges.get(playbackKey)??[],m.currentTime-delta,m.currentTime,m.duration);heardRanges.set(playbackKey,ranges);listened.set(playbackKey,playedSeconds(ranges));}});m.addEventListener('pause',()=>{if(m.isConnected)refreshNeeds();});m.addEventListener('error',()=>{m.insertAdjacentHTML('afterend','<p class="media-error">This preview is unavailable. Do not approve it without watching or listening.</p>');});}
+  const all=[...document.querySelectorAll<HTMLMediaElement>('video,audio')];for(const m of all){let last=0;const playbackKey=evidenceKey(m.dataset['evidence']??'Media');m.addEventListener('play',()=>{all.filter(x=>x!==m).forEach(x=>x.pause());last=m.currentTime;});m.addEventListener('timeupdate',()=>{const delta=m.currentTime-last;last=m.currentTime;if(!m.paused&&!m.muted&&m.volume>0&&m.playbackRate===1&&document.visibilityState==='visible'&&delta>0&&delta<1.5){const ranges=recordPlayback(heardRanges.get(playbackKey)??[],m.currentTime-delta,m.currentTime,m.duration);heardRanges.set(playbackKey,ranges);listened.set(playbackKey,playedSeconds(ranges));}});m.addEventListener('pause',()=>{if(m.isConnected&&tab==='review')refreshNeeds();});m.addEventListener('error',()=>{m.insertAdjacentHTML('afterend','<p class="media-error">This preview is unavailable. Do not approve it without watching or listening.</p>');});}
   const form=document.getElementById('reviewForm');
   form?.addEventListener('submit',ev=>{ev.preventDefault();void recordReview();});
   form?.addEventListener('input',()=>reviewDrafts.set(current.id,readReview()));
@@ -118,7 +125,7 @@ function bind():void{
   void showNeeds();
   document.getElementById('newProject')!.onclick=()=>document.querySelector<HTMLDialogElement>('#newDialog')!.showModal();document.getElementById('cancelNew')!.onclick=()=>document.querySelector<HTMLDialogElement>('#newDialog')!.close();
   document.getElementById('newForm')!.onsubmit=ev=>{ev.preventDefault();for(const id of ['newProduct','newName']){const input=document.getElementById(id) as HTMLInputElement;if(!input.value.trim()){input.setCustomValidity('Enter some words, not only spaces.');input.oninput=()=>input.setCustomValidity('');input.reportValidity();return;}}const name=(document.getElementById('newName') as HTMLInputElement).value.trim();const product=(document.getElementById('newProduct') as HTMLInputElement).value.trim();const next=structuredClone(original);next.id=newProjectId(name,projects);next.name=name;next.status='development';next.brief={...next.brief,business:name,product,audience:'[Write the audience]',problem:'[Write the specific problem]',promise:'[Write the supported service promise]',action:'[Choose one action]',proof:[]};next.brand={name,headline:'[Write the closing line]',background:'#171917',accent:'#768b53',ink:'#ffffff',cta:'[Choose one action]',destination:'[Add the destination]'};next.script={premise:'',whyFunny:'',lines:[],captions:[],closingCopy:'',closingDelivery:'',pronunciation:{}};next.voice.auditions.forEach(a=>a.selected=false);next.assets=[];next.timeline=[{id:'close',label:'Closing card',kind:'card',sourceStart:0,duration:5,audioUntil:0,spoken:false,speed:1,purpose:'Build the brief and script first.',voicePlaceholder:true}];next.creative=emptyCreative(name,product);delete next.authorization;next.reviews=[];next.delivery=null;next.generation=null;next.policy.maxCredits=0;next.preview.animaticUrl='';delete next.preview.animaticInputHash;delete next.preview.candidates;next.preview.animaticNote='No timing study yet. Complete the brief and script before producing footage.';tab='creative';addProject(next,'New draft created. No production media, approvals or spend settings were carried over.');};
-  document.getElementById('importProject')!.onclick=()=>document.getElementById('projectFile')!.click();document.querySelector<HTMLInputElement>('#projectFile')!.onchange=ev=>{const input=ev.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;void file.text().then(text=>projectSchema.parse(JSON.parse(text))).then(importProject,()=>{notice='That file is not a valid VideoBase project. Nothing was changed.';void draw();});input.value='';};
+  document.getElementById('importProject')!.onclick=()=>document.getElementById('projectFile')!.click();document.querySelector<HTMLInputElement>('#projectFile')!.onchange=ev=>{const input=ev.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;void file.text().then(text=>projectSchema.parse(JSON.parse(text))).then(importProject,()=>{notice='That file is not a valid VideoBase project. Nothing was changed.';showMessages();});input.value='';};
 }
 function readReview():ReviewDraft{
   const value=(id:string)=>(document.getElementById(id) as HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement).value;
@@ -133,20 +140,20 @@ async function showNeeds():Promise<void>{
   const now=readReview();if(now.stage!==stage||now.decision!==decision)return;
   box.textContent=needs??'';box.hidden=!needs;
 }
-function refreshNeeds():void{const last=document.getElementById('reviewReason');if(last)last.hidden=true;void showNeeds();}
+function refreshNeeds():void{const last=document.querySelector<HTMLElement>('.reason');if(last)last.hidden=true;void showNeeds();}
 async function recordReview():Promise<void>{
   if(recording)return;
   recording=true;
   try{
     const project=current,typed=readReview(),stage=typed.stage as Stage,decision=typed.decision as 'approved'|'changes',reviewer=typed.reviewer.trim(),note=typed.note.trim();
+    // The second tap of a double tap lands on the cleared form. Keep the saved answer on screen.
+    if(!reviewer&&!note&&document.querySelector('#reviewReason.saved:not([hidden])'))return;
     const refused=[reviewTextRefusal(reviewer,note),decision==='approved'?await approvalRefusal(project,stage,heard):undefined].filter(Boolean).join(' ');
     if(refused){document.getElementById('reviewNeeds')!.hidden=true;answer('reviewReason',refused);return;}
     const evidence=[`Reviewed ${stage} on the VideoBase workbench`,...Array.from(listened,([label,seconds])=>`${label}: ${seconds.toFixed(1)} seconds played`)];
     project.reviews.push({stage,inputHash:await stageHash(project,stage),decision,reviewer,at:new Date().toISOString(),note,evidence});
     reviewDrafts.delete(project.id);
-    const saved=save('Decision saved in this browser. Download the review receipt to keep it with the project.');
-    notice='';await draw();
-    answer('reviewReason',saved||'This browser could not save your decision. It is in the history below. Use the message at the top of the page to try again or download it.',!!saved);
+    await saveBeside('reviewReason','Decision saved in this browser. Download the review receipt to keep it with the project.','Your decision is in the history below.');
   }finally{recording=false;}
 }
 window.addEventListener('beforeunload',ev=>{if(drafts.unsaved().length)ev.preventDefault();});

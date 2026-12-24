@@ -47,5 +47,5 @@ export function briefRefusal(next:Project):string|undefined{
 
 export function storyRefusal(hold:string,entry:string):string|undefined{
   const outside=(value:string,min:number,max:number)=>!value.trim()||!(Number(value)>=min&&Number(value)<=max);
-  return [outside(hold,4.4,15)?'Set the closing card hold to 4.4 to 15 seconds.':'',outside(entry,0,Number.MAX_VALUE)?'Set the narrator entry to 0 seconds or more.':''].filter(Boolean).join(' ')||undefined;
+  return [outside(hold,4.4,15)?'Set the closing card hold to 4.4 to 15 seconds.':'',outside(entry,0,60)?'Set the narrator entry to 0 to 60 seconds.':''].filter(Boolean).join(' ')||undefined;
 }
