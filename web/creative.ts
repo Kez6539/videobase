@@ -16,7 +16,7 @@ function briefEditor(p:Project,need:(...codes:string[])=>string):string{
   (p.creative?'<div>'+write('The situation the audience recognises','audienceRecognition')+need('creative-audienceRecognition')+'</div><div>'+write('The service, shown truthfully','serviceTruth')+need('creative-serviceTruth')+'</div>':'')+
   write('Supported service promise','briefPromise')+write('One action for the viewer','briefAction')+write('Tone','briefTone')+'</div>'+
   '<h4>Claims and their sources</h4>'+(p.brief.proof.length?'<p class="small">Clear both boxes to remove a claim.</p>':'')+need('proof-missing')+'<div class="brief-grid">'+claims+'</div>'+
-  '<h4>The closing card</h4>'+need('brand-incomplete')+'<div class="brief-grid">'+write('Closing headline','brandHeadline',2)+write('Call to action','brandCta',2)+write('Destination shown on the card','brandDestination',2)+'</div>'+
+  '<h4>The closing card</h4>'+need('brand-incomplete','endcard-copy')+'<div class="brief-grid">'+write('Closing headline','brandHeadline',2)+write('Call to action','brandCta',2)+write('Destination shown on the card','brandDestination',2)+'</div>'+
   answer('briefReason')+'<button class="primary" id="saveBrief">Save the brief</button></div>';
 }
 export function creativeView(p:Project):string{

@@ -83,7 +83,6 @@ export async function audit(p:Project):Promise<Finding[]>{
   findings.push(...(p.creative?creativeAudit(p):briefAudit(p)));
   if(p.brief.format==='acted-comedy'&&(p.script.format==='caption-led'||p.script.lines.length<2||new Set(p.script.lines.map(l=>l.speaker)).size<2))findings.push({code:'brief-format',level:'block',message:'This brief requires an acted comedy exchange. A caption-led alternative does not fulfil it.'});
 
-  if(p.brand.headline.length>60||p.brand.cta.length>45||p.brand.destination.length>60)findings.push({code:'endcard-copy',level:'block',message:'Shorten the end-card copy so it can be read clearly on a phone.'});
   if(!p.script.premise.trim()||!p.script.whyFunny.trim()||(p.script.format==='caption-led'?!p.script.displayCopy?.length:!p.script.lines.length)||!p.script.closingCopy.trim())findings.push({code:'script-incomplete',level:'block',message:'Write the premise, character lines, reason the idea works and closing copy.'});
   if(p.script.format==='caption-led'){
     const copy=p.script.displayCopy??[];

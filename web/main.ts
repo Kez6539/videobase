@@ -78,7 +78,11 @@ function importProject(loaded:Project):void{
   const dialog=document.querySelector<HTMLDialogElement>('#importDialog')!;
   dialog.innerHTML=`<h2>You already have this advert</h2><p>The file differs from “${e(mine.name)}” in: ${e(changed.join(', '))}.</p>${changed.includes('review decisions')?`<p><b>In this browser:</b> ${e(reviewSummary(mine))}<br><b>In the file:</b> ${e(reviewSummary(loaded))}</p>`:''}<div class="button-row"><button class="primary" id="importBoth">Keep both</button><button class="outline" id="importReplace">Replace mine with the file</button><button class="quiet" id="importCancel">Cancel</button></div>`;
   document.getElementById('importBoth')!.onclick=()=>{const copy=importedCopy(loaded,projects);addProject(copy,`Both kept. The file was added as “${copy.name}”.`);};
-  document.getElementById('importReplace')!.onclick=()=>{projects[at]=loaded;open(loaded);saveNotice('Your copy was replaced with the file.');};
+  document.getElementById('importReplace')!.onclick=()=>{
+    // Unsaved claims are held by position, so they would land beside another claim's source.
+    for(let i=0;i<=mine.brief.proof.length;i++)for(const box of ['briefClaim-','briefSource-'])held.set(mine.id,box+i,undefined);
+    projects[at]=loaded;open(loaded);saveNotice('Your copy was replaced with the file.');
+  };
   document.getElementById('importCancel')!.onclick=()=>dialog.close();
   dialog.showModal();
 }

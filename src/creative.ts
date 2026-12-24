@@ -30,7 +30,7 @@ export const creativeSchema=z.object({
 }).strict();
 export type Creative=z.infer<typeof creativeSchema>;
 export type CreativeContext={
-  brief:{business:string;product:string;audience:string;problem:string;promise:string;action:string;tone:string;proof:unknown[]};
+  brief:{business:string;product:string;audience:string;problem:string;promise:string;action:string;tone:string;proof:Array<{claim:string}>};
   brand:{name:string;headline:string;cta:string;destination:string};
   script:{format?:'dialogue'|'caption-led'|undefined;displayCopy?:Array<{text:string;start:number;end:number}>|undefined;lines:Array<z.infer<typeof line>>;closingCopy:string};
   voice:{referenceName:string;voiceId:string};
@@ -50,7 +50,7 @@ export function closingCopy(c:Creative):string{
     .map(s=>s.trim().replace(/[.!?]+$/,'')).filter(Boolean).join('. ')+'.';
 }
 // Blank, or still the bracketed prompt a new draft starts with.
-export const unwritten=(text:string)=>!text.trim()||/^\[.*\]$/.test(text);
+export const unwritten=(text:string)=>!text.trim()||/^\[[^\]]*\]$/.test(text);
 export function briefAudit(p:Pick<CreativeContext,'brief'|'brand'>):CreativeFinding[]{
   const out:CreativeFinding[]=[];
   const {brief,brand}=p;
@@ -59,7 +59,9 @@ export function briefAudit(p:Pick<CreativeContext,'brief'|'brand'>):CreativeFind
   const card=missing({headline:brand.headline,'call to action':brand.cta,destination:brand.destination});
   if(words)out.push({code:'brief-incomplete',level:'block',message:'Complete the business brief. Still to write: '+words+'.'});
   if(card)out.push({code:'brand-incomplete',level:'block',message:'Complete the closing card. Still to write: '+card+'.'});
-  if(!brief.proof.length)out.push({code:'proof-missing',level:'block',message:'Add a claim and the source that supports it.'});
+  const long=([['headline',60],['cta',45],['destination',60]] as const).filter(([key,most])=>brand[key].length>most).map(([key,most])=>(key==='cta'?'call to action':key)+' to '+most+' characters');
+  if(long.length)out.push({code:'endcard-copy',level:'block',message:'Shorten the closing card so it can be read on a phone: '+long.join(', ')+'.'});
+  if(!brief.proof.some(x=>x.claim.trim()))out.push({code:'proof-missing',level:'block',message:'Add a claim and the source that supports it.'});
   return out;
 }
 export function creativeAudit(p:CreativeContext):CreativeFinding[]{

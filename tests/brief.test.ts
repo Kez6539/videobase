@@ -49,3 +49,15 @@ test('filming directions wait for the brief, and each gap is reported once',asyn
  for(const code of ['brief-incomplete','brand-incomplete','proof-missing'])assert.equal(plain.filter(f=>f.code===code).length,1,code);
 });
 test('a new draft starts with five ideas',()=>{assert.equal(emptyCreative('Signal Yard','Business mobiles').concepts.length,5);});
+test('a source with no claim is not proof',()=>{
+ const p=make();p.brief.proof=[{claim:' ',source:'https://example.com/hours'}];
+ assert.ok(creativeAudit(p).some(f=>f.code==='proof-missing'));
+});
+test('real words that start and end in brackets are not taken for a prompt',()=>{
+ const p=make();p.brand.headline='[Free] cleaning [today]';
+ assert.equal(briefFields(p)['brandHeadline'],p.brand.headline);assert.ok(!creativeAudit(p).some(f=>f.code==='brand-incomplete'));
+});
+test('a closing card too long to read is reported once, with the brief',async()=>{
+ const p=make();p.brand.headline='x'.repeat(61);
+ assert.ok(creativeAudit(p).some(f=>f.code==='endcard-copy'));assert.equal((await audit(p)).filter(f=>f.code==='endcard-copy').length,1);
+});

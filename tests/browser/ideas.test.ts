@@ -199,6 +199,16 @@ describe('ideas page',{concurrency:3},()=>{for(const width of [1440,390])describ
     await page.context().close();
   });
 
+  test('replacing an advert with a file does not put an unsaved claim beside the source in the file',async()=>{
+    const page=await open(width,'',{hasTouch:phone});await at(page,taxi,'creative');
+    const p=example(taxi);p.id='replaced-x1';p.name='Replaced';await load(page,p);
+    await page.click('#brief>summary');await page.fill('#briefClaim-0','Typed over');
+    p.brief.proof=[{claim:'From the file.',source:'https://example.com/file'}];await load(page,p);await page.click('#importReplace');
+    await page.waitForFunction(()=>(document.querySelector('#briefSource-0') as HTMLInputElement).value==='https://example.com/file');
+    assert.equal(await page.inputValue('#briefClaim-0'),'From the file.');
+    await page.context().close();
+  });
+
   test('every step can be read and pressed',async()=>{
     const page=await open(width,'',{hasTouch:phone});await at(page,taxi,'creative');
     for(const step of steps){
