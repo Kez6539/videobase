@@ -34,8 +34,15 @@ export type CreativeContext={
   brand:{name:string;cta:string;destination:string};
   script:{format?:'dialogue'|'caption-led'|undefined;displayCopy?:Array<{text:string;start:number;end:number}>|undefined;lines:Array<z.infer<typeof line>>;closingCopy:string};
   voice:{referenceName:string;voiceId:string};
+  timeline:Array<{duration:number;audioUntil:number;spoken:boolean}>;
   creative?:Creative|undefined;
 };
+// When the sound of the last spoken shot stops, or undefined before any is planned.
+export function spokenEnd(timeline:CreativeContext['timeline']):number|undefined{
+  let at=0;let end:number|undefined;
+  for(const s of timeline){if(s.spoken)end=at+Math.min(s.audioUntil,s.duration);at+=s.duration;}
+  return end;
+}
 export type CreativeFinding={code:string;level:'block'|'note';message:string};
 const normal=(s:string)=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 export function closingCopy(c:Creative):string{
@@ -68,11 +75,13 @@ export function creativeAudit(p:CreativeContext):CreativeFinding[]{
     if(JSON.stringify(chosen.dialogue.map(x=>[x.speaker,x.text]))!==JSON.stringify(p.script.lines.map(x=>[x.speaker,x.text])))block('concept-script-mismatch','The selected concept and production dialogue disagree. Keep one exact script.');
   }
   const estimated=p.script.lines.filter(l=>l.estimated);
-  if(estimated.length)out.push({code:'line-timing',level:'note',message:'Estimated timing. Check against the take: '+estimated.map(l=>'“'+l.text+'”').join(', ')});
+  if(estimated.length)out.push({code:'line-timing',level:'note',message:'Estimated timing. Check these lines and their captions against the take: '+estimated.map(l=>'“'+l.text+'”').join(', ')});
   for(const [i,l] of p.script.lines.entries()){
     const next=p.script.lines[i+1];
     if(next&&(l.estimated||next.estimated)&&l.end>next.start)block('line-room','Shorten “'+l.text+'” or change the line times in the project file. There is no room for it before “'+next.text+'”');
   }
+  const sceneEnd=spokenEnd(p.timeline);
+  for(const l of estimated)if(sceneEnd!==undefined&&l.end>sceneEnd)block('line-room','Shorten “'+l.text+'” or lengthen the spoken scene in the project file. The line ends at '+l.end.toFixed(2)+' seconds and the scene at '+sceneEnd.toFixed(2)+'.');
   for(const role of ['process','result'] as const){
     if(!c.coverage.some(s=>s.role===role&&s.description.trim()&&s.reference.trim()))block('coverage-'+role,'Plan a concrete '+role+' shot with a continuity reference.');
   }

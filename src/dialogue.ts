@@ -1,4 +1,4 @@
-import type {Creative} from './creative.ts';
+import {spokenEnd,type Creative} from './creative.ts';
 import {words,type Project} from './project.ts';
 
 type Line=Project['script']['lines'][number];
@@ -30,14 +30,14 @@ function kept(old:Row[],rows:Row[]):number[]{
 }
 
 // Kept lines are returned untouched. New, changed and moved lines get an estimated time
-// between them, at a pace no faster than maxWpm. One that cannot fit overlaps the next
-// line, which creativeAudit reports.
-export function retime(old:Line[],rows:Row[],maxWpm:number):Line[]{
+// between them and before sceneEnd, at a pace no faster than maxWpm. One that cannot fit
+// overlaps the next line or passes sceneEnd, which creativeAudit reports.
+export function retime(old:Line[],rows:Row[],maxWpm:number,sceneEnd?:number):Line[]{
  const from=kept(old,rows);const spare=old.filter((_,i)=>!from.includes(i));const out:Line[]=[];
  for(let j=0;j<rows.length;){
   if(from[j]!>=0){out.push(old[from[j]!]!);j++;continue;}
   let stop=j;while(stop<rows.length&&(from[stop]!<0||old[from[stop]!]!.estimated))stop++;
-  const next=stop<rows.length?old[from[stop]!]!:undefined;
+  const limit=stop<rows.length?old[from[stop]!]!.start:sceneEnd;
   const after=Math.max(-1,...from.slice(0,j))+1;
   const replaced=from.includes(after)?undefined:old[after];
   const floor=out.at(-1)?.end??0;
@@ -51,8 +51,8 @@ export function retime(old:Line[],rows:Row[],maxWpm:number):Line[]{
    return {row,quick,easy:Math.max(1.2,count/2.2,quick),performance:source?.performance??unwritten};
   });
   const quick=run.reduce((n,l)=>n+l.quick,0);
-  const easy=run.reduce((n,l)=>n+l.easy,0)+lead+pause*(run.length-1)+(next?pause:0);
-  const ease=next?Math.min(1,Math.max(0,(next.start-start-quick)/(easy-quick))):1;
+  const easy=run.reduce((n,l)=>n+l.easy,0)+lead+pause*(run.length-1)+(limit===undefined?0:pause);
+  const ease=limit===undefined?1:Math.min(1,Math.max(0,(limit-start-quick)/(easy-quick)));
   let at=start+lead*ease;
   for(const l of run){
    const end=at+l.quick+(l.easy-l.quick)*ease;
@@ -65,7 +65,7 @@ export function retime(old:Line[],rows:Row[],maxWpm:number):Line[]{
 }
 
 function retimeScript(p:Project,rows:Row[]):void{
- const old=p.script.lines;const lines=retime(old,rows,p.policy.maxSpokenWpm);
+ const old=p.script.lines;const lines=retime(old,rows,p.policy.maxSpokenWpm,spokenEnd(p.timeline));
  const holds=new Map<Line,Project['script']['captions']>(old.map(l=>[l,[]]));
  for(const cue of p.script.captions.filter(c=>c.kind==='dialogue')){
   const shared=(l:Line)=>Math.min(l.end,cue.end)-Math.max(l.start,cue.start);
@@ -86,7 +86,7 @@ export function saveConcept(p:Project,id:string,edit:ConceptEdit,rows:Row[]):{li
   if(edit.serviceConnection!==x.serviceConnection)p.script.whyFunny=edit.serviceConnection;
   if(scriptChanged)retimeScript(p,rows);
  }
- if(!sameWords(x.dialogue,rows))x.dialogue=retime(x.dialogue,rows,p.policy.maxSpokenWpm);
+ if(!sameWords(x.dialogue,rows))x.dialogue=retime(x.dialogue,rows,p.policy.maxSpokenWpm,spokenEnd(p.timeline));
  for(const field of conceptFields)x[field]=edit[field];
  return {linesChanged,scriptChanged,estimated:(selected?p.script.lines:x.dialogue).filter(l=>l.estimated).length};
 }

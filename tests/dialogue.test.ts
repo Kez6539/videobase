@@ -114,3 +114,18 @@ test('only the selected idea reports a changed script',()=>{
  assert.equal(saveConcept(p,x.id,x,[ready]).scriptChanged,false);
  assert.equal(save(p,all).scriptChanged,false);assert.equal(save(p,[ready]).scriptChanged,true);
 });
+test('an added last line finishes inside the 8.5 second scene, or is named when it cannot',async()=>{
+ const p=fresh();save(p,[...all,{speaker:'Detailer',text:'Fair enough.'}]);
+ const added=p.script.lines[4]!;assert.ok(added.start>=6.98&&added.end<=8.5,JSON.stringify(added));
+ assert.ok(!creativeAudit(p).some(f=>f.code==='line-room'));
+ const long=fresh();save(long,[...all,{speaker:'Detailer',text:'Right then, shall I ring somebody to come and fetch it for you?'}]);
+ assert.deepEqual(long.script.lines.slice(0,4),fresh().script.lines);
+ assert.ok(creativeAudit(long).some(f=>f.level==='block'&&f.code==='line-room'&&f.message.includes('8.50')));
+ assert.ok((await audit(long)).some(f=>f.level==='block'&&f.code==='line-room'));
+});
+test('with no spoken scene planned, a first draft keeps a natural pace and is not blocked for room',()=>{
+ const p=fresh();p.timeline=p.timeline.slice(-1);p.script.lines=[];p.creative!.concepts[0]!.dialogue=[];
+ save(p,[...all,...all]);
+ assert.ok(p.script.lines.at(-1)!.end>8.5);assert.ok(p.script.lines.every(l=>l.end-l.start>=1.2));
+ assert.ok(!creativeAudit(p).some(f=>f.code==='line-room'));
+});
