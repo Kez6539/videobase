@@ -30,8 +30,8 @@ export const creativeSchema=z.object({
 }).strict();
 export type Creative=z.infer<typeof creativeSchema>;
 export type CreativeContext={
-  brief:{business:string;product:string;tone:string};
-  brand:{name:string;cta:string;destination:string};
+  brief:{business:string;product:string;audience:string;problem:string;promise:string;action:string;tone:string;proof:unknown[]};
+  brand:{name:string;headline:string;cta:string;destination:string};
   script:{format?:'dialogue'|'caption-led'|undefined;displayCopy?:Array<{text:string;start:number;end:number}>|undefined;lines:Array<z.infer<typeof line>>;closingCopy:string};
   voice:{referenceName:string;voiceId:string};
   timeline:Array<{duration:number;audioUntil:number;spoken:boolean}>;
@@ -49,10 +49,23 @@ export function closingCopy(c:Creative):string{
   return [c.spokenClose.businessName,c.spokenClose.service,c.spokenClose.action]
     .map(s=>s.trim().replace(/[.!?]+$/,'')).filter(Boolean).join('. ')+'.';
 }
+// Blank, or still the bracketed prompt a new draft starts with.
+export const unwritten=(text:string)=>!text.trim()||/^\[.*\]$/.test(text);
+export function briefAudit(p:Pick<CreativeContext,'brief'|'brand'>):CreativeFinding[]{
+  const out:CreativeFinding[]=[];
+  const {brief,brand}=p;
+  const missing=(fields:Record<string,string>)=>Object.entries(fields).filter(([,text])=>unwritten(text)).map(([label])=>label).join(', ');
+  const words=missing({'business name':brief.business,'service or product':brief.product,audience:brief.audience,'specific problem':brief.problem,'service promise':brief.promise,'one action':brief.action,tone:brief.tone});
+  const card=missing({headline:brand.headline,'call to action':brand.cta,destination:brand.destination});
+  if(words)out.push({code:'brief-incomplete',level:'block',message:'Complete the business brief. Still to write: '+words+'.'});
+  if(card)out.push({code:'brand-incomplete',level:'block',message:'Complete the closing card. Still to write: '+card+'.'});
+  if(!brief.proof.length)out.push({code:'proof-missing',level:'block',message:'Add a claim and the source that supports it.'});
+  return out;
+}
 export function creativeAudit(p:CreativeContext):CreativeFinding[]{
   const c=p.creative;
   if(!c)return [{code:'creative-missing',level:'block',message:'Develop several ideas and the service payoff before writing a filming prompt.'}];
-  const out:CreativeFinding[]=[];
+  const out:CreativeFinding[]=briefAudit(p);
   const block=(code:string,message:string)=>out.push({code,level:'block',message});
   const ids=c.concepts.map(x=>x.id);
   if(new Set(ids).size!==ids.length)block('concept-duplicate','Each concept needs its own identity.');
@@ -118,5 +131,5 @@ export function promptPack(p:CreativeContext){
   };
 }
 export function emptyCreative(business:string,product:string):Creative{
- return {version:1,serviceTruth:product,audienceRecognition:'',visualStyle:'Naturalistic British commercial photography.',continuity:'',references:[],rejectedLessons:[],concepts:[1,2,3].map(n=>({id:'idea-'+n,title:'Idea '+n,firstFrame:'',premise:'',punchline:'',serviceConnection:'',visualPayoff:'',risk:'',recommendation:'alternative' as const,dialogue:[]})),selectedId:null,selectionReason:'',coverage:[],spokenClose:{businessName:business,service:product,action:''}};
+ return {version:1,serviceTruth:product,audienceRecognition:'',visualStyle:'Naturalistic British commercial photography.',continuity:'',references:[],rejectedLessons:[],concepts:[1,2,3,4,5].map(n=>({id:'idea-'+n,title:'Idea '+n,firstFrame:'',premise:'',punchline:'',serviceConnection:'',visualPayoff:'',risk:'',recommendation:'alternative' as const,dialogue:[]})),selectedId:null,selectionReason:'',coverage:[],spokenClose:{businessName:business,service:product,action:''}};
 }

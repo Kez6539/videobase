@@ -39,9 +39,9 @@ export async function approvalRefusal(p:Project,stage:Stage,heard:(label:string)
 const briefLabels:Record<string,string>={audience:'Audience',problem:'Specific problem',promise:'Supported service promise',action:'One action for the viewer'};
 export function briefRefusal(next:Project):string|undefined{
   const issues=projectSchema.safeParse(next).error?.issues;
-  if(!issues)return undefined;
-  const fields=[...new Set(issues.filter(i=>i.path[0]==='brief').map(i=>briefLabels[String(i.path[1])]).filter(Boolean))];
-  const reasons=[fields.length?`Fill in: ${fields.join(', ')}.`:'',issues.some(i=>i.path[1]==='proof')?'The source must be a public address starting https://, with no access key in it.':''].filter(Boolean);
+  if(!issues&&next.brief.proof.every(c=>c.claim))return undefined;
+  const fields=[...new Set((issues??[]).filter(i=>i.path[0]==='brief').map(i=>briefLabels[String(i.path[1])]).filter(Boolean))];
+  const reasons=[fields.length?`Fill in: ${fields.join(', ')}.`:'',...next.brief.proof.flatMap((c,i)=>[c.claim?'':`Write the claim that ${c.source} supports, or clear that address.`,issues?.some(x=>x.path[1]==='proof'&&x.path[2]===i)?`Give ${c.claim?`“${c.claim}”`:'the claim'} a public source address starting https://, with no access key in it.`:''])].filter(Boolean);
   return reasons.join(' ')||'Another part of this advert is not valid, so the brief cannot be saved. Check the character lines on Ideas & service.';
 }
 

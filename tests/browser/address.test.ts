@@ -185,7 +185,8 @@ describe('addresses and unsaved words',{concurrency:2},()=>{for(const width of [
       await pick(page,other,await page.evaluate(()=>location.hash.split('/')[1]!));await go(page,other,step);
       const untouched=await read();
       await pick(page,taxi,step);await type();const typed=await read();
-      assert.ok(typed.length>0);
+      assert.equal(typed.length>0,step!=='reference',step);
+      if(!typed.length)continue;
       // Type and leave in the same instant, while the next page is still being prepared.
       await page.evaluate(([p])=>{const s=document.querySelector('#projectSelect') as HTMLSelectElement;s.value=p!;s.dispatchEvent(new Event('change'));const f=document.querySelector('main [data-form] textarea') as HTMLTextAreaElement;f.value+=' late';f.dispatchEvent(new Event('input',{bubbles:true}));},[other]);
       await at(page,other,step);assert.deepEqual(await read(),untouched,`${step} leaked into another project`);

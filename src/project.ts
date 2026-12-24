@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {creativeSchema,creativeAudit} from './creative.ts';
+import {creativeSchema,creativeAudit,briefAudit} from './creative.ts';
 
 const id=z.string().regex(/^[a-z0-9][a-z0-9-]*$/);
 const local=z.string().min(1).refine(p=>!p.includes('..')&&!p.includes('\\')&&!p.startsWith('/')&&!/^[A-Za-z]:/.test(p),'Use a relative asset path without traversal');
@@ -80,13 +80,10 @@ export type Finding={code:string;level:'block'|'note';message:string};
 export async function audit(p:Project):Promise<Finding[]>{
   const findings:Finding[]=[];
   if(p.status==='rejected')findings.push({code:'project-rejected',level:'block',message:'This project is rejected; keep it as comparison and develop a new candidate.'});
-  if(p.creative)findings.push(...creativeAudit(p));
+  findings.push(...(p.creative?creativeAudit(p):briefAudit(p)));
   if(p.brief.format==='acted-comedy'&&(p.script.format==='caption-led'||p.script.lines.length<2||new Set(p.script.lines.map(l=>l.speaker)).size<2))findings.push({code:'brief-format',level:'block',message:'This brief requires an acted comedy exchange. A caption-led alternative does not fulfil it.'});
 
-  if(Object.values(p.brand).some(v=>typeof v==='string'&&/^\[.*\]$/.test(v)))findings.push({code:'brand-incomplete',level:'block',message:'Write the business-specific closing line, action and destination.'});
   if(p.brand.headline.length>60||p.brand.cta.length>45||p.brand.destination.length>60)findings.push({code:'endcard-copy',level:'block',message:'Shorten the end-card copy so it can be read clearly on a phone.'});
-  if(Object.values(p.brief).some(v=>typeof v==='string'&&(!v.trim()||/^\[.*\]$/.test(v))))findings.push({code:'brief-incomplete',level:'block',message:'Complete the business brief before production.'});
-  if(!p.brief.proof.length)findings.push({code:'proof-missing',level:'block',message:'Add a source for the service or product being advertised.'});
   if(!p.script.premise.trim()||!p.script.whyFunny.trim()||(p.script.format==='caption-led'?!p.script.displayCopy?.length:!p.script.lines.length)||!p.script.closingCopy.trim())findings.push({code:'script-incomplete',level:'block',message:'Write the premise, character lines, reason the idea works and closing copy.'});
   if(p.script.format==='caption-led'){
     const copy=p.script.displayCopy??[];

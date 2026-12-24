@@ -133,9 +133,10 @@ describe('ideas page',{concurrency:3},()=>{for(const width of [1440,390])describ
     await load(page,p);
     assert.ok(await page.isDisabled('#exportPromptPack'));assert.match(await page.innerText('.export'),/to finish/);
     assert.match(await page.innerText('.concept-card.chosen .need'),/visible service payoff/);
-    assert.match(await page.innerText('#film>summary'),/2 to finish/);assert.match(await page.innerText('#close>summary'),/2 to finish/);
-    await page.click('#film>summary');assert.equal(await page.locator('#film .need:visible').count(),2);await picture(page,'unfinished',width);
-    await page.fill('#audienceRecognition','A first dirty drive');await page.fill('#creativeContinuity','Same blue car');await page.click('#saveCoverage');
+    assert.match(await page.innerText('#brief>summary'),/1 to finish/);assert.ok(await isOpen(page,'#brief'));assert.match(await page.innerText('#film>summary'),/1 to finish/);assert.match(await page.innerText('#close>summary'),/2 to finish/);
+    await page.click('#film>summary');assert.equal(await page.locator('#film .need:visible').count(),1);await picture(page,'unfinished',width);
+    await page.fill('#audienceRecognition','A first dirty drive');await page.click('#saveBrief');await page.waitForSelector('#briefReason.saved');assert.ok(await onScreen(page,'#briefReason'));assert.equal(await page.locator('#brief .need').count(),0);
+    await page.fill('#creativeContinuity','Same blue car');await page.click('#saveCoverage');
     await page.waitForSelector('#filmAnswer.saved');assert.ok(await onScreen(page,'#filmAnswer'));assert.equal(await page.locator('#film .need').count(),0);
     await page.click('#close>summary');await page.fill('#closeAction','Book a detail');await page.click('#saveCreativeClose');
     await page.waitForSelector('#closeAnswer.saved');assert.equal(await page.locator('#close .need').count(),0);
@@ -145,13 +146,56 @@ describe('ideas page',{concurrency:3},()=>{for(const width of [1440,390])describ
     await page.context().close();
   });
 
-  test('a new business starts on its first idea, ready to write',async()=>{
+  test('a new business goes from its brief to filming directions without a file',async()=>{
     const page=await open(width,'',{hasTouch:phone});await at(page,taxi,'creative');
-    await page.click('#newProject');await page.fill('#newName','Harbour Bakery');await page.fill('#newProduct','Wedding cakes');await page.click('#newForm .primary');
-    await page.waitForSelector(row('idea-1'));
-    assert.equal(await page.locator('.concept-card.chosen').count(),0);assert.ok(await page.isVisible('#title-idea-1'));assert.equal(await page.locator('.idea[open]').count(),1);
+    const fill=async(words:Record<string,string>)=>{for(const [id,text] of Object.entries(words))await page.fill('#'+id,text);};
+    await page.click('#newProject');await fill({newName:'Signal Yard',newProduct:'Business mobiles'});await page.click('#newForm .primary');
+    await page.waitForSelector(row('idea-5'),{state:'attached'});
+    assert.equal(await page.locator('.idea').count(),5);assert.equal(await page.locator('.idea[open]').count(),0);assert.ok(await isOpen(page,'#brief'));
+    assert.equal(await page.inputValue('#briefAudience'),'');assert.equal(await page.inputValue('#serviceTruth'),'Business mobiles');
     assert.deepEqual(await faults(page),[]);await fits(page);await picture(page,'new-business',width);
+
+    await fill({briefAudience:'Office managers with ten phones','briefSource-0':'signalyard.example'});await page.click('#saveBrief');
+    await page.waitForSelector('#briefReason:not(.saved)');assert.match(await page.innerText('#briefReason'),/https:\/\//);assert.ok(await onScreen(page,'#briefReason'));
+    await page.fill('#briefSource-0','');await page.click('#saveBrief');await page.waitForSelector('#briefReason.saved');
+    assert.ok(!(await page.innerText('#brief .need')).includes('audience'));
+    await fill({briefProblem:'Nobody knows who has which phone',audienceRecognition:'A drawer of old phones nobody will own up to',briefPromise:'One bill for every business phone',briefAction:'Ask for a quote',brandHeadline:'One bill. Every phone.',brandCta:'Ask for a quote',brandDestination:'signalyard.example','briefClaim-0':'Signal Yard puts every phone on one bill.','briefSource-0':'https://signalyard.example/billing'});
+    await page.click('#saveBrief');await page.waitForFunction(()=>!document.querySelector('#brief>summary .tag'));
+    assert.ok(await onScreen(page,'#briefReason'));await picture(page,'brief-saved',width);
+    assert.ok(await isOpen(page,row('idea-1')),'the first idea is not offered after the brief');
+
     await page.click('[data-develop=idea-1]');await page.waitForSelector('#ideaAnswer.saved');
+    if(!await page.isVisible('#title-idea-1'))await page.click('#writing-idea-1>summary');
+    await fill({'title-idea-1':'The drawer','firstFrame-idea-1':'A desk drawer that will not shut','premise-idea-1':'Two colleagues find forty phones','punchline-idea-1':'That one is still ringing.','serviceConnection-idea-1':'Nobody is keeping track','visualPayoff-idea-1':'One tidy bill','risk-idea-1':'The drawer looks staged','dialogue-idea-1':'Ann: Whose are these?\nBob: That one is still ringing.'});
+    await page.click('[data-save-concept=idea-1]');await page.waitForSelector('#saved-idea-1.saved');
+    await page.fill('#selectionReason-idea-1','Every office has the drawer');await page.click('#saveSelectionReason');await page.waitForFunction(()=>document.querySelector('#ideaAnswer')?.textContent?.includes('reason saved'));
+    await page.click('#film>summary');await fill({creativeContinuity:'The same grey desk','coverage-process':'Phones sorted and labelled','coverage-result':'One page on a clear desk'});await page.click('#saveCoverage');await page.waitForSelector('#filmAnswer.saved');
+    await page.click('#close>summary');await page.fill('#closeAction','Ask for a quote');await page.click('#saveCreativeClose');await page.waitForSelector('#closeAnswer.saved');
+    const marks=await page.locator('.need').allTextContents();assert.equal(marks.length,1);assert.match(marks[0]!,/^Estimated timing/);await page.reload();await page.waitForSelector('#exportPromptPack:enabled');assert.ok(!await isOpen(page,'#brief'));await picture(page,'ready',width);
+    const file=page.waitForEvent('download');await page.click('#exportPromptPack');
+    const text=readFileSync(await (await file).path(),'utf8'),pack=JSON.parse(text);
+    assert.equal(pack.business,'Signal Yard');assert.equal(pack.assembly.cta,'Ask for a quote');assert.equal(pack.assembly.destination,'signalyard.example');assert.match(pack.scene,/That one is still ringing/);
+    assert.equal(pack.coverage.length,2);assert.doesNotMatch(text,/\[[A-Z]/,'an unwritten prompt is in the directions');
+    await page.context().close();
+  });
+
+  test('changing the tone keeps both sources, and the brief has left The reference',async()=>{
+    const page=await open(width,'',{hasTouch:phone});await at(page,taxi,'creative');
+    const p=example(taxi);p.id='two-sources-x1';p.name='Two sources';p.brief.proof.push({claim:'Open six days a week.',source:'https://example.com/hours'});
+    await load(page,p);assert.ok(!await isOpen(page,'#brief'));
+    const stored=()=>page.evaluate(()=>(JSON.parse(localStorage.getItem('videobase.projects.v1')!) as {id:string;brief:{tone:string;proof:unknown}}[]).find(x=>x.id==='two-sources-x1')!.brief);
+    await page.click('#brief>summary');await picture(page,'two-sources',width);await page.fill('#briefTone','Warmer');
+    await page.reload();await at(page,p.id,'creative');assert.equal(await page.inputValue('#briefTone'),'Warmer','unsaved words were lost');assert.ok(await isOpen(page,'#brief'));
+    await page.click('#saveBrief');await page.waitForSelector('#briefReason.saved');
+    assert.equal((await stored()).tone,'Warmer');assert.deepEqual((await stored()).proof,p.brief.proof);
+    await page.fill('#briefClaim-1','');await page.click('#saveBrief');await page.waitForSelector('#briefReason:not(.saved)');assert.deepEqual((await stored()).proof,p.brief.proof);
+    await page.fill('#briefSource-1','');await page.click('#saveBrief');await page.waitForSelector('#briefReason.saved');assert.deepEqual((await stored()).proof,p.brief.proof.slice(0,1));
+    await go(page,p.id,'reference');assert.equal(await page.locator('main textarea').count(),0);await picture(page,'reference',width);
+    await page.goBack();await at(page,p.id,'creative');
+    page.on('dialog',d=>void d.accept());await page.click('#brief>summary');await page.fill('#briefTone','Colder');await page.click('#brief .not-saved button');assert.equal(await page.inputValue('#briefTone'),'Warmer');
+    const old=example('defined-detail');old.id='no-ideas-x1';await load(page,old);
+    await page.click('#brief>summary');assert.equal(await page.locator('#serviceTruth').count(),0);await page.fill('#briefTone','Calm');await page.click('#saveBrief');await page.waitForSelector('#briefReason.saved');
+    await page.click('#startCreative');await page.waitForSelector(row('idea-5'),{state:'attached'});
     await page.context().close();
   });
 
