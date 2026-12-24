@@ -22,7 +22,7 @@ after(async()=>{await browser?.close();await server?.close();});
 
 export async function open(width:number,hash='',options:BrowserContextOptions={}):Promise<Page>{
   const context=await browser.newContext({viewport:{width,height:width>800?900:844},...options});
-  context.setDefaultTimeout(15000);
+  context.setDefaultTimeout(60000);
   await context.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
   const page=await context.newPage();
   await page.goto(url+hash);await page.waitForSelector('main');

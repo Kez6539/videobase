@@ -1,5 +1,6 @@
 import {describe,test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import type {Page} from 'playwright-core';
 import {at,example,fits,go,open,picture,steps,taxi} from './setup.ts';
 
@@ -83,6 +84,8 @@ describe('ideas page',{concurrency:3},()=>{for(const width of [1440,390])describ
     await page.waitForSelector('#saved-mirror.saved');
     assert.ok(await isOpen(page,row('mirror')));assert.ok(await isOpen(page,'#writing-mirror'));assert.ok(await onScreen(page,'#saved-mirror'));
     assert.match(await page.innerText(`${row('mirror')}>summary`),/The wing mirror/);
+    await page.fill('#title-mirror','');await page.click('[data-save-concept=mirror]');
+    await page.waitForFunction(()=>document.querySelector('#idea-mirror>summary b')?.textContent==='Untitled idea');
     await page.context().close();
   });
 
@@ -95,6 +98,31 @@ describe('ideas page',{concurrency:3},()=>{for(const width of [1440,390])describ
     const folded=await isOpen(page,row('mirror'))?'lost-property':'mirror';
     assert.match(await mark(folded),/Not saved yet/);assert.equal(await mark('blue-allegedly'),'none');
     assert.equal(await page.inputValue(`#title-${folded}`),'Changed '+folded);
+    await page.context().close();
+  });
+
+  test('a save answers in view when another idea holds unsaved words',async()=>{
+    const page=await open(width,'',{hasTouch:phone});await at(page,taxi,'creative');
+    for(const id of ['lost-property','mirror']){await page.click(`${row(id)}>summary`);await page.click(`#writing-${id}>summary`);await page.fill(`#title-${id}`,'Changed '+id);}
+    await page.click(`${row('lost-property')}>summary`);await page.click('[data-save-concept=lost-property]');
+    await page.waitForSelector('#saved-lost-property.saved',{state:'attached'});
+    assert.ok(await isOpen(page,row('lost-property')),'the saved idea was folded');assert.ok(await onScreen(page,'#saved-lost-property'));
+    assert.equal(await page.inputValue('#title-mirror'),'Changed mirror');
+    await page.context().close();
+  });
+
+  test('the film plan can be finished in two saves',async()=>{
+    const page=await open(width,'',{hasTouch:phone});await at(page,taxi,'creative');
+    const p=example(taxi);p.id='two-saves-x1';p.name='Two saves';p.creative.continuity='';p.creative.coverage=[];
+    await load(page,p);
+    await page.click('#film>summary');await page.fill('#coverage-process','Foam rinse');await page.fill('#coverage-result','Clean car');await page.click('#saveCoverage');
+    await page.waitForSelector('#filmAnswer.saved');
+    await page.fill('#creativeContinuity','Same blue car');await page.click('#saveCoverage');
+    await page.waitForFunction(()=>!document.querySelector('#film>summary .tag'));
+    await page.fill('#creativeContinuity','Same red car');await page.click('#saveCoverage');
+    await page.waitForFunction(()=>(document.querySelector('#creativeContinuity') as HTMLTextAreaElement).defaultValue==='Same red car');
+    const file=page.waitForEvent('download');await page.click('#exportPromptPack');
+    const pack=readFileSync(await (await file).path(),'utf8');assert.ok(pack.includes('Same red car')&&!pack.includes('Same blue car'),'the directions name the old car');
     await page.context().close();
   });
 
