@@ -4,7 +4,7 @@
 
 - `brief`: audience, problem, supported promise, action, tone and public sources.
 - `brand`: business-specific headline, authentic logo path, colours, one action and destination.
-- `script`: character lines with performance and real timings, closing copy, delivery and pronunciation.
+- `script`: character lines with performance and real timings, closing copy, delivery and pronunciation. A line with `estimated: true` was added, changed or moved in the workbench. Set its real start, end and caption from the take, then remove the marker here and in the selected concept.
 - `voice`: casting references and the separately imported actual business recording. The recording carries its script hash.
 - `assets`: local relative paths and SHA-256 hashes. Signed URLs and credentials do not belong in public manifests.
 - `timeline`: independent beats, source trims, native speech region and intentional narrator space. `audioUntil` is relative to the start of that beat. Spoken beats must keep speed 1.
