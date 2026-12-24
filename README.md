@@ -52,7 +52,7 @@ The CLI verifies each media hash, renders from the edit timeline, adds captions,
 
 The renderer supports explicit per-shot Reels/Feed crops, scene-logo placement, verified font assets and measured end-card text bounds. Legacy shots retain full-frame fitting. Actual caption times belong to the performed take. A full spoken VTT is exported; the brand card supplies closing information while narration continues. Explicit caption-led projects bind their visible copy to the selected concept and do not pretend those headlines were spoken. Dialogue projects additionally require actual script-bound spoken setup video.
 
-The creative desk compares five ideas, with an opening image, punchline, service connection, visible payoff, likely failure and selection reason. Rejected-cut lessons remain visible. These are editorial records, not automatic humour scores.
+The ideas page opens on the selected idea, with its opening image, punchline, service connection, visible payoff, likely failure and selection reason. The other ideas are listed by title and punchline and open one at a time. The acted takes and the rejected-cut lessons are in the list below them. Anything unfinished is marked beside its part. These are editorial records, not automatic humour scores.
 
 Compile separate scene, coverage, voice and assembly directions without spending credits:
 
@@ -105,7 +105,7 @@ npm run build
 npm run test:browser
 ```
 
-The browser test covers addresses and unsaved words at 1440 and 390 wide. It uses the installed Chrome, or the one named in `CHROME_PATH`, and blocks every outside address.
+The browser tests cover addresses, unsaved words, the ideas page, text size, contrast and tap height at 1440 and 390 wide, and the top bar from 320 to 1440. It uses the installed Chrome, or the one named in `CHROME_PATH`, and blocks every outside address.
 
 The tests cover creative/script consistency, produced service coverage, branded narration, development authority, unlimited budgeting, quote-refresh duplicates, stale approvals, wrong voice scripts, rushed lines, missing reaction time, short closes, duplicate and concurrent reservations, cap enforcement, task receipts and asset boundaries. GitHub Actions runs the checks and static build on `main`. Playback review evidence counts the union of audible, visible, normal-speed intervals; looping one fragment or seeking cannot inflate coverage.
 
