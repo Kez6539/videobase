@@ -189,10 +189,11 @@ export function exactVoiceIdentityFindings(p:Project):Finding[]{
 }
 export type Sound={seconds:number;audible:(from:number,to:number)=>boolean};
 // Names each line the renderer would leave silent, and when. Given the measured sound
-// of the source files, it also counts a file that runs out or is silent throughout a line.
+// of the source files, it also counts a file that runs out or is silent at either end of a line.
 export function silentLines(p:Project,sounds?:Record<string,Sound>):string{
  if(p.script.format==='caption-led')return '';
  const slack=.04; // About one video frame.
+ const edge=.3; // Line times are set by ear, so speech may start or stop this far inside them.
  let at=0;const heard:Array<{from:number;to:number;trim:number;sound:Sound|undefined}>=[];
  for(const s of p.timeline){
   const sound=sounds?.[s.assetId??''];
@@ -203,8 +204,13 @@ export function silentLines(p:Project,sounds?:Record<string,Sound>):string{
  return p.script.lines.flatMap(l=>{
   let from=l.start;
   for(const h of heard)if(h.from<=from+slack&&h.to>from)from=h.to;
-  const during=heard.filter(h=>h.to>l.start&&h.from<l.end);
-  if(sounds&&!during.some(h=>h.sound?.audible(Math.max(h.from,l.start)+h.trim,Math.min(h.to,l.end)+h.trim)))from=l.start;
+  // The planned sound covers the line, so listen for speech at both ends of it.
+  if(sounds&&from>=l.end-slack){
+   const heardIn=(a:number,b:number)=>heard.some(h=>h.sound?.audible(Math.max(h.from,a)+h.trim,Math.min(h.to,b)+h.trim));
+   let last=l.end;while(last>l.start&&!heardIn(Math.max(l.start,last-.05),last))last-=.05;
+   if(!heardIn(l.start,Math.min(l.end,l.start+edge)))from=l.start;
+   else if(l.end-last>edge)from=last;
+  }
   return from>=l.end-slack?[]:['“'+l.text+'” from '+from.toFixed(2)+' seconds'];
  }).join(', ');
 }

@@ -102,7 +102,7 @@ npm run vb -- render examples/your-project.json feed candidate
 npm run vb -- release examples/your-project.json
 ```
 
-A candidate is refused if any character line would be silent, and the message names the line and the moment its sound stops. It checks the planned sound (`audioUntil`), then the real sound in the filmed file after the start trim. `audit` shows a problem in the plan as a note. This cannot tell whether the words are the right ones, so still listen.
+A candidate is refused if any character line would be silent, and the message names the line and the moment its sound stops. It checks the planned sound (`audioUntil`), then the real sound in the filmed file after the start trim. Each line needs sound within 0.3 seconds of its start and end, so a reply that stops early is refused even if the sound track runs on. `audit` shows a problem in the plan as a note. This cannot tell whether the words are the right ones, so still listen.
 
 `release` verifies the current approvals and file hashes, then copies the exact candidate bytes into a separate release directory. It does not publish an advert or launch an advertising campaign.
 

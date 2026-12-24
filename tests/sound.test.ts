@@ -76,6 +76,10 @@ describe('the real sound in the source file',{skip:has(ffmpeg)&&has(ffprobe)?fal
    ff(...picture(9),...speech(6.2),at('short.mp4')),
    ff(...picture(9),'-f','lavfi','-i','sine=d=9',at('steady.mp4')),
    ff(...picture(9),...speech(9),'-af',"volume=0:enable='between(t,3.5,5.5)'",at('dropout.mp4')),
+   // The sound track runs the full 9 seconds in both, but the speech in it stops early or starts late.
+   ff(...picture(9),...speech(9),'-af',"volume=0:enable='gte(t,6)'",at('cut-reply.mp4')),
+   ff(...picture(9),...speech(9),'-af',"volume=0:enable='between(t,3.9,4.7)'",at('late-start.mp4')),
+   ff(...picture(9),...speech(9),'-af',"volume=0:enable='between(t,4.6,5.5)'",at('half-line.mp4')),
    ff('-f','lavfi','-i','sine=f=220:d=5.4',at('voice.wav')),
    sharp({create:{width:200,height:100,channels:4,background:'#224466'}}).png().toFile(at('logo.png'))
   ]);
@@ -107,6 +111,19 @@ describe('the real sound in the source file',{skip:has(ffmpeg)&&has(ffprobe)?fal
  });
  test('a line lost inside a file that has sound elsewhere is named',async()=>{
   assert.deepEqual(names(await refusal(await project('dropout.mp4'))),[yourCar]);
+ });
+ test('a line that stops early or starts late is named, though the sound track runs on',async()=>{
+  const cut=await refusal(await project('cut-reply.mp4'));assert.deepEqual(names(cut),[cleaned]);assert.match(cut,/6\.[01]\d seconds/);
+  assert.deepEqual(names(await refusal(await project('late-start.mp4'))),[yourCar]);
+ });
+ test('a line across two shots is named when the second file is silent for its half',async()=>{
+  const p=split(await project('whole.mp4'),4.6);
+  p.assets.push({...(await project('half-line.mp4')).assets[0]!,id:'second-take'});p.timeline[1]!.assetId='second-take';
+  assert.deepEqual(names(await refusal(p)),[yourCar]);
+ });
+ test('a pause inside a line, or line times up to 0.2 seconds loose, is accepted',async()=>{
+  const p=await project('whole.mp4');Object.assign(p.script.lines[3]!,{start:5.5,end:7.18});assert.deepEqual(await check(p),[]);
+  Object.assign(p.script.lines[2]!,{start:1.86,end:5.22});assert.deepEqual(await check(p),[]);
  });
  test('the start trim counts against the length of the file',async()=>{
   const p=await project('steady.mp4');p.timeline[0]!.sourceStart=2;assert.deepEqual(await check(p),[]);
