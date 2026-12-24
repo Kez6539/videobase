@@ -17,7 +17,7 @@
 
 Brief → brief and brand. Script → brief, brand and words. Voice → all of those, casting direction and the voice file's asset record. Timing → those inputs plus media, timeline and policy. Spend → timing inputs plus the exact request and quote. Final → those inputs plus the candidate artifacts.
 
-This is an offline review receipt, not an identity or authentication system. Browser exports are imported with `import-review`; stale receipts are rejected. Production agents must preserve the user's actual decisions and must never fabricate approval records.
+This is an offline review receipt, not an identity or authentication system. Browser exports are imported with `import-review`; a receipt carries the whole decision history, so current decisions are imported, exact repeats are ignored, and the others are listed with the reason. A decision is current when it was made on these exact inputs and no later decision for that stage was made on a different version. A receipt for another project, with a future date or with nothing current is refused and changes nothing. Production agents must preserve the user's actual decisions and must never fabricate approval records.
 
 ## Media and evidence
 
