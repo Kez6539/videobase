@@ -4,6 +4,7 @@ import {mkdir,writeFile,readFile,copyFile} from 'node:fs/promises';
 import sharp,{type OverlayOptions} from 'sharp';
 import {audit,reviewStatus,stageHash,developmentAuthorized,candidateCoverage,exactVoiceIdentityFindings,dialogueHash,type Project} from './project.ts';
 import {fileDigest,verifyAssets,assetPath,saveJson} from './io.ts';
+import {sourceSoundFindings} from './sound.ts';
 
 export const profiles={reels:{width:1080,height:1920,captionBottom:720,safe:[65,269,1015,1248]},feed:{width:1080,height:1350,captionBottom:155,safe:[70,60,1010,1290]}} as const;
 async function run(program:string,args:string[],cwd:string):Promise<string>{return new Promise((resolve,reject)=>{const child=spawn(program,args,{cwd,windowsHide:true,stdio:['ignore','pipe','pipe']});let output='';child.stdout.on('data',(b:Buffer)=>output+=b.toString());child.stderr.on('data',(b:Buffer)=>output+=b.toString());child.on('error',reject);child.on('close',code=>code===0?resolve(output):reject(Error(program+' failed:\n'+output.slice(-5000))));});}
@@ -64,6 +65,7 @@ export async function render(root:string,p:Project,profile:'reels'|'feed',mode:'
     }
   }
   const files=await verifyAssets(root,p);const ff=process.env['FFMPEG_PATH']??'ffmpeg';const probe=process.env['FFPROBE_PATH']??'ffprobe';
+  if(mode==='candidate'){const silent=await sourceSoundFindings(p,files);if(silent.length)throw Error(silent.map(f=>f.message).join('\n'));}
   const key=(await stageHash(p,'animatic')).slice(0,16);const dir=path.join(root,'.videobase','renders',p.id,key,profile,mode);await mkdir(dir,{recursive:true});
   if(p.brand.fontAsset){const a=p.assets.find(x=>x.id===p.brand.fontAsset);if(!a||a.kind!=='font')throw Error('Missing brand font');await mkdir(path.join(dir,'fonts'),{recursive:true});await copyFile(await assetPath(root,a.path),path.join(dir,'fonts','brand.ttf'));}
   const height=profiles[profile].height;const encoded:string[]=[];let total=0;

@@ -115,6 +115,8 @@ export async function audit(p:Project):Promise<Finding[]>{
       else findings.push({code:'rushed-line',level:'block',message:line.speaker+' is planned at '+Math.round(wpm)+' words/minute. Re-perform or extend the shot; do not speed up dialogue.'});
     }
   }
+  // A note here, because a blocker would also lock paid requests. candidateCoverage blocks the finished advert.
+  if(p.timeline.some(s=>s.spoken)&&!findings.some(f=>f.code==='line-room'))findings.push(...plannedSilence(p,'note'));
   const lastLine=Math.max(p.script.lines.reduce((end,line)=>Math.max(end,line.end),0),...(p.script.displayCopy??[]).map(c=>c.end));
   if(p.policy.voiceStart-lastLine<p.policy.minReactionSeconds)findings.push({code:'reaction',level:'block',message:'The narration crowds the final character reaction.'});
   if(!p.voice.recordingAsset||!p.voice.recordingDuration||!p.voice.recordingScriptHash)findings.push({code:'voice-missing',level:'block',message:'No business-specific voice recording has been auditioned. A reference voice is not an approved recording.'});
@@ -185,8 +187,33 @@ export function exactVoiceIdentityFindings(p:Project):Finding[]{
  if(!p.voice.requireExactSelectedVoice||recordingIdentity(p).state==='matching')return [];
  return [{code:'voice-exact-selected',level:'block',message:'The exact selected narrator requires a library or existing recording with the matching voice ID, and a supporting record for that exact file. A reference recreation cannot fulfil this requirement.'}];
 }
+export type Sound={seconds:number;audible:(from:number,to:number)=>boolean};
+// Names each line the renderer would leave silent, and when. Given the measured sound
+// of the source files, it also counts a file that runs out or is silent throughout a line.
+export function silentLines(p:Project,sounds?:Record<string,Sound>):string{
+ if(p.script.format==='caption-led')return '';
+ const slack=.04; // About one video frame.
+ let at=0;const heard:Array<{from:number;to:number;trim:number;sound:Sound|undefined}>=[];
+ for(const s of p.timeline){
+  const sound=sounds?.[s.assetId??''];
+  const left=sounds?(sound?.seconds??0)-s.sourceStart:Infinity;
+  if(s.spoken&&s.kind==='video')heard.push({from:at,to:at+Math.min(s.duration,s.audioUntil,left),trim:s.sourceStart-at,sound});
+  at+=s.duration;
+ }
+ return p.script.lines.flatMap(l=>{
+  let from=l.start;
+  for(const h of heard)if(h.from<=from+slack&&h.to>from)from=h.to;
+  const during=heard.filter(h=>h.to>l.start&&h.from<l.end);
+  if(sounds&&!during.some(h=>h.sound?.audible(Math.max(h.from,l.start)+h.trim,Math.min(h.to,l.end)+h.trim)))from=l.start;
+  return from>=l.end-slack?[]:['“'+l.text+'” from '+from.toFixed(2)+' seconds'];
+ }).join(', ');
+}
+function plannedSilence(p:Project,level:Finding['level']):Finding[]{
+ const lines=silentLines(p);
+ return lines?[{code:'line-silent',level,message:'Part of the conversation would be silent in the finished advert: '+lines+'. Extend the spoken shot’s sound (audioUntil) in the project file, or correct the line times.'}]:[];
+}
 export function candidateCoverage(p:Project):Finding[]{
- const findings:Finding[]=exactVoiceIdentityFindings(p);
+ const findings:Finding[]=[...exactVoiceIdentityFindings(p),...plannedSilence(p,'block')];
  if(!p.creative)return findings;
  if(p.script.format!=='caption-led'&&!p.timeline.some(s=>s.role==='setup'&&s.spoken&&s.audioUntil>0&&s.kind==='video'&&p.assets.some(a=>a.id===s.assetId&&a.kind==='video')))findings.push({code:'candidate-dialogue',level:'block',message:'The character scene needs its actual spoken video. A photograph cannot masquerade as the dialogue performance.'});
  for(const role of ['process','result'] as const){
