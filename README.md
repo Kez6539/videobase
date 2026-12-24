@@ -85,8 +85,13 @@ Reservations use an exclusive file lock. An identical request cannot be reserved
 Attach the actual recording with its listening-preview URL. This imports the bytes, measures the duration and binds the recording to the current closing script. It does not approve the voice:
 
 ```sh
-npm run vb -- attach-voice examples/your-project.json path/to/recording.mp3 https://your-host/recording.mp3
+npm run vb -- attach-voice examples/your-project.json path/to/recording.mp3 https://your-host/recording.mp3 \
+  --method library --voice-id <voice-id> --record https://your-host/recording-record.json
 ```
+
+The last three options say whose voice it is: how the recording was made (`library`, `existing-recording`, `reference-recreation` or `human-recording`), the voice's ID, and a public page or file that supports it. They are saved against that exact file. A person's recording needs no voice ID. Leave all three out and the recording is attached as "Voice not confirmed". To add them later, run the command again with the same file.
+
+Attaching a different file removes the old evidence. Replacing the file with `import-asset` also removes the old preview address, length and script match, so attach it again afterwards. Voice & script shows whether the voice is not confirmed, recreated, different or a match. None of these counts as listening to it.
 
 Listen to that exact recording and record current reviews. Candidate renders are not paid operations:
 

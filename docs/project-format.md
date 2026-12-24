@@ -50,7 +50,7 @@ script.format can explicitly be caption-led, with no invented character lines. s
 
 ## Exact narrator identity
 
-voice.requireExactSelectedVoice can require the selected library identity. Candidate and release checks require matching referenceVoiceId with library or existing-recording provenance. A reference recreation remains an audition even when it has the same source voice ID. Character-scene development eligibility is unchanged; it must not silently relax this final narrator requirement.
+voice.requireExactSelectedVoice can require the selected library identity. Candidate and release checks require matching referenceVoiceId with library or existing-recording provenance, a reportUrl for the supporting record, and a recordingSHA256 equal to the attached file's hash. `attach-voice` writes these. Evidence without recordingSHA256 does not name a file, so it cannot pass. The check compares what was recorded about the file; it does not listen to it or open the supporting record. A reference recreation remains an audition even when it has the same source voice ID. Character-scene development eligibility is unchanged; it must not silently relax this final narrator requirement.
 
 ## Performance before coverage
 
