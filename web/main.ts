@@ -153,7 +153,7 @@ function importProject(loaded:Project):void{
   document.getElementById('importReplace')!.onclick=()=>{
     // Unsaved claims are held by position, so they would land beside another claim's source.
     for(let i=0;i<=mine.brief.proof.length;i++)for(const box of ['briefClaim-','briefSource-'])held.set(mine.id,box+i,undefined);
-    projects[at]=loaded;open(loaded);saveNotice('Your copy was replaced with the file.');
+    projects[at]=loaded;open(loaded);stage=undefined;saveNotice('Your copy was replaced with the file.');
   };
   document.getElementById('importCancel')!.onclick=()=>dialog.close();
   dialog.showModal();
