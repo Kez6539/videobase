@@ -14,7 +14,7 @@ const cli=fileURLToPath(new URL('../src/cli.ts',import.meta.url)),tsx=import.met
 const ffmpeg=process.env['FFMPEG_PATH']??'ffmpeg',ffprobe=process.env['FFPROBE_PATH']??'ffprobe';
 const has=(program:string)=>spawnSync(program,['-version']).status===0;
 
-describe('releasing both films of an advert',{skip:has(ffmpeg)&&has(ffprobe)?false:'needs FFmpeg and FFprobe'},()=>{
+describe('releasing both films of an advert',{concurrency:3,skip:has(ffmpeg)&&has(ffprobe)?false:'needs FFmpeg and FFprobe'},()=>{
  let made:string;
  before(async()=>{
   made=await mkdtemp(path.join(tmpdir(),'videobase-release-'));
@@ -92,5 +92,26 @@ describe('releasing both films of an advert',{skip:has(ffmpeg)&&has(ffprobe)?fal
   await copyFile(path.join(root,'shot.mp4'),path.join(dir,'tiny-feed.mp4'));const held=await files(dir);
   await refused(root,/already exists.*tiny-feed\.mp4/);assert.deepEqual(await files(dir),held);
   await rm(path.join(dir,'tiny-feed.mp4'));await refused(root,/already exists.*tiny-feed\.mp4/);assert.deepEqual(await readdir(dir),['release.json','tiny-reels.mp4']);
+ }));
+ test('a logo with no recorded hash is refused, because swapping it would not count as a new edit',()=>advert(async root=>{
+  const logo=(colour:string)=>promisify(execFile)(ffmpeg,['-v','error','-y','-f','lavfi','-i',`color=c=${colour}:s=64x32`,'-frames:v','1',path.join(root,'logo.png')]);
+  await logo('red');await change(root,p=>{p.brand.logo='logo.png';});
+  const r=await vb(root,'render','reels','candidate');assert.equal(r.code,1,r.stdout);assert.match(r.stderr,/logo.*assets/);
+  const sha256=fileDigest(await readFile(path.join(root,'logo.png')));
+  await change(root,p=>{p.assets.push({id:'logo',path:'logo.png',sha256,kind:'image'});});
+  await logo('green');const swapped=await vb(root,'render','reels','candidate');assert.equal(swapped.code,1);assert.match(swapped.stderr,/Asset hash changed: logo/);
+ }));
+ test('an edit saved while a film renders is kept, and that film counts as from the earlier edit',()=>advert(async root=>{
+  await change(root,p=>{p.brand.headline='First close';});
+  const edit=await stageHash(await loadProject(path.join(root,'project.json')),'animatic');
+  const rendering=vb(root,'render','reels','candidate');
+  const started=path.join(root,'.videobase','renders','tiny',edit.slice(0,16),'reels','candidate');
+  let ended=false;void rendering.then(()=>{ended=true;});
+  while(!ended&&!await stat(started).catch(()=>undefined))await new Promise(r=>setTimeout(r,20));
+  await change(root,p=>{p.brand.headline='Second close';});
+  const r=await rendering;assert.equal(r.code,0,r.stderr);
+  const p=await loadProject(path.join(root,'project.json'));
+  assert.equal(p.brand.headline,'Second close');assert.equal(film(p,'reels').inputHash,edit);
+  assert.match(r.stderr,/Reels film is from an earlier edit/);
  }));
 });

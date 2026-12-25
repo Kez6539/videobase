@@ -59,6 +59,7 @@ export async function render(root:string,p:Project,profile:'reels'|'feed',mode:'
     if(!developmentAuthorized(p))for(const stage of ['brief','script','voice','animatic'] as const)if(await reviewStatus(p,stage)!=='approved')throw Error('Candidate render requires current '+stage+' approval');
     const blockers=[...(await audit(p)),...candidateCoverage(p)].filter(f=>f.level==='block');if(blockers.length)throw Error(blockers.map(f=>f.message).join('\n'));
   }
+  if(mode==='candidate'&&p.brand.logo&&!p.assets.some(a=>a.path===p.brand.logo))throw Error('The logo needs its own entry in assets, so that a different logo counts as a new edit. Add '+p.brand.logo+' there, then use import-asset.');
   if(mode==='candidate'&&p.creative){
     const hash=await dialogueHash(p);
     for(const shot of p.timeline.filter(s=>s.spoken)){
