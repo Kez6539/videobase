@@ -103,6 +103,25 @@ describe('the film approved is the film that was rendered',{skip:canRender?false
   assert.equal(await page.locator('[data-choose]').count(),0);await page.context().close();
  });
 
+ test('a film still gets its answer when another tab saves while it is being read',async()=>{
+  const {page}=await start(1440);await go(page,project.id,'edit');const other=await page.context().newPage();await other.goto(page.url());
+  for(const [source,result] of [[old,'#filmReason-pacing:not([hidden])'],[draft,'#film-pacing.checked']] as const){
+   await page.evaluate(()=>{const read=Blob.prototype.arrayBuffer;File.prototype.arrayBuffer=async function(){await new Promise(r=>addEventListener('read-now',r,{once:true}));return read.call(this);};});
+   await choose(page,'pacing',source);
+   await other.evaluate(([id,note])=>{const key='videobase.projects.v2',all=JSON.parse(localStorage.getItem(key)!);all.find((p:{id:string})=>p.id===id).preview.animaticNote=note;localStorage.setItem(key,JSON.stringify(all));},[project.id,'Saved elsewhere '+result] as const);
+   await page.waitForFunction(n=>document.querySelector('main')!.textContent!.includes(n),'Saved elsewhere '+result);
+   await page.evaluate(()=>dispatchEvent(new Event('read-now')));await page.waitForSelector(result,{timeout:15000});
+  }
+  await page.context().close();
+ });
+
+ test('a rejected film with no link says why there is nothing to play',async()=>{
+  const rejected=structuredClone(project);rejected.status='rejected';delete rejected.preview.candidates;for(const a of rejected.delivery!.artifacts)delete a.inputHash;
+  const {page}=await start(390,rejected);await go(page,project.id,'review');
+  for(const id of ['reels','feed'])assert.match(await note(page,id),/has no record of its edit/);
+  await page.context().close();
+ });
+
  test('a first render with no link can be chosen and watched',async()=>{
   const fresh=structuredClone(project);fresh.preview.animaticUrl='';delete fresh.preview.animaticInputHash;delete fresh.preview.candidates;
   const {page}=await start(390,fresh);await go(page,project.id,'edit');

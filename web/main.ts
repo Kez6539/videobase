@@ -64,20 +64,21 @@ function field(label:string,id:string,value:string,rows=3):string{return `<label
 function player(film:Film,edit:string):string{
   const file=fileOnShow(film),checked=!!file&&isCurrent(film,edit),url=playing(film);
   // A film turned down before files were recorded is only kept to compare.
-  const note=current.status==='rejected'&&!film.record?.inputHash?'':`<p class="pending-note ${checked?'checked':''}" id="film-${film.id}" tabindex="-1">${e(filmNote(film,edit,!!file))}</p>`;
+  const note=current.status==='rejected'&&film.link&&!film.record?.inputHash?'':`<p class="pending-note ${checked?'checked':''}" id="film-${film.id}" tabindex="-1">${e(filmNote(film,edit,!!file))}</p>`;
   const choose=!file&&isCurrent(film,edit)?`<div class="choose-film"><button class="outline" data-choose="${film.id}">Choose the ${e(film.name)}</button><input type="file" accept="video/mp4,.mp4" id="file-${film.id}" aria-label="${e(film.name)} file" hidden><p class="small">${film.record?.path?`Rendered to ${e(film.record.path)}. `:''}The file is not uploaded.</p>${reason('filmReason-'+film.id)}</div>`:'';
   return note+choose+(url?media(url,film.label):'');
 }
 async function chooseFilm(id:Film['id'],file:File):Promise<void>{
-  const project=current,box='filmReason-'+id;
+  // While a large film is read, another tab's save can replace the open advert with a newer copy, so go by its id.
+  const project=current.id,box='filmReason-'+id,say=(text:string)=>{if(current.id===project)answer(box,text);};
   let bytes:ArrayBuffer;
-  try{bytes=await file.arrayBuffer();}catch{answer(box,'That file could not be read. Choose it again.');return;}
-  const sha256=await fingerprint(bytes),all=await filmsOf(project),film=all.find(f=>f.id===id);
+  try{bytes=await file.arrayBuffer();}catch{say('That file could not be read. Choose it again.');return;}
+  const sha256=await fingerprint(bytes),all=await filmsOf(projects.find(p=>p.id===project)!),film=all.find(f=>f.id===id);
   if(!film)return;
   const refused=wrongFile(film,all.filter(f=>f!==film),sha256);
-  if(refused){if(current===project)answer(box,refused);return;}
+  if(refused){say(refused);return;}
   if(!isChosen(sha256))chosen.set(sha256,URL.createObjectURL(new Blob([bytes],{type:'video/mp4'})));
-  if(current!==project||!document.getElementById(box))return;
+  if(current.id!==project||!document.getElementById(box))return;
   await draw();
   const note=document.getElementById('film-'+id);note?.focus({preventScroll:true});note?.scrollIntoView({block:'center'});
 }
