@@ -43,6 +43,8 @@ policy.maxCredits is a nonnegative integer or null. Null means no project ceilin
 
 Timeline shots may declare role and per-profile framing rectangles. Assets may declare scriptHash; a spoken source in a creative candidate must match dialogueHash. A creative candidate requires actual video assets for process and result. Placeholders remain draft-only.
 
+A placeholder is a shot of kind `card` whose role is setup, process or result. The workbench builds four shots for a new business, with the IDs scene, process, result and close. It keeps them in step with the ideas page while those are the only shots. An advert whose shots were arranged by hand is never rebuilt. `attach-shot` replaces a placeholder with footage, saves the clip as the asset `shot-<shot ID>`, and writes `scriptHash` for a spoken shot. Replacing that file with `import-asset` removes its `scriptHash`.
+
 Brand settings support fontFamily, a verified fontAsset and per-profile sceneLogo coordinates. Fonts remain private assets. Measured end-card bounds are written next to each generated card. Media paths keep the existing workspace boundary checks.
 
 ## Caption-led visual projects

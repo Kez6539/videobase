@@ -63,7 +63,28 @@ Compile separate scene, coverage, voice and assembly directions without spending
 
 Read [the creative-director brief](prompts/creative-director.md) before writing filming prompts. A generic narrator sentence cannot substitute for the actual business close. A plan cannot substitute for produced process/result footage. Changed dialogue cannot silently retain an old filming prompt or spoken-source binding.
 
-For another business, use **New business** in the workbench. The draft opens on its brief, followed by five ideas to write. Filming directions can be exported once the brief, one idea, what the film must show and the spoken ending are written; no file editing is needed. The directions use that project's own brief, shots and delivery notes. A new draft has no narrator until you choose one on Voice & script. The closing words are written once, on Ideas & service, and shown on Voice & script. Voice recordings, media and generation requests are still added to the exported project. Do not copy the Defined Detail joke into an unrelated company.
+For another business, use **New business** in the workbench. The draft opens on its brief, followed by five ideas to write. Filming directions can be exported once the brief, one idea, what the film must show and the spoken ending are written; no file editing is needed. The directions use that project's own brief, shots and delivery notes. A new draft has no narrator until you choose one on Voice & script. The closing words are written once, on Ideas & service, and shown on Voice & script. A generation request is still written in the exported project. Do not copy the Defined Detail joke into an unrelated company.
+
+## From a new business to a film
+
+The pacing study shows the shot list as soon as the draft exists: the scene, the service in progress, the finished result and the closing card. It follows the chosen idea and what the film must show. The narrator starts on the finished result, after the last line and a quiet reaction. The closing card is lengthened if the ending needs it. Saving more of the plan keeps your narrator entry in the same place on its shot.
+
+Press **Export project** and render a draft. A shot with no footage plays as a card marked PLACEHOLDER. Then add each clip:
+
+```sh
+npm run vb -- render your-project.json reels draft
+npm run vb -- attach-shot your-project.json scene path/to/scene.mp4
+npm run vb -- attach-shot your-project.json process path/to/service.mp4
+npm run vb -- attach-shot your-project.json result path/to/result.mp4
+```
+
+`attach-shot` copies the clip, measures it and puts it on the shot. The scene is used whole, with its sound. The service and result shots use their planned length, or the whole clip if it is shorter, without sound. The narrator, its captions and any music move with their shots. If the scene ends before estimated lines do, those lines are moved to fit it. Times you have set yourself are left alone.
+
+The scene is recorded as filmed for the character lines in the file at that moment, and the command lists them. It cannot hear the words, so listen. If the lines change later, a finished film is refused and the same take cannot simply be added again. Film it again, or change the lines back. If only a name or a spelling changed and the take still says the lines, add `--same-words`.
+
+A finished film is refused while any shot is a placeholder. Photographs, sound files, silent scenes and films rendered from an advert are not accepted as footage.
+
+After the clips, attach the recording, render both drafts and review them as below.
 
 ## Spending
 

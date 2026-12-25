@@ -49,14 +49,14 @@ export async function card(p:Project,profile:'reels'|'feed',output:string,root:s
   await saveJson(output+'.bounds.json',{profile,safe,bounds});
 }
 // Stands in for a shot in a draft. The words stay above the captions.
-async function placeholderCard(shot:Project['timeline'][number],profile:'reels'|'feed',output:string):Promise<void>{
+export async function placeholderCard(shot:Project['timeline'][number],profile:'reels'|'feed',output:string):Promise<void>{
   const top=profile==='reels'?280:110,layers:OverlayOptions[]=[];let y=top;
-  for(const [value,size,color,most] of [['PLACEHOLDER',96,'#f2c14e',120],['No footage yet',46,'#f2c14e',70],[shot.label,60,'#ffffff',150],[shot.purpose,40,'#ffffff',380]] as const){
+  for(const [value,size,color,most] of [['PLACEHOLDER',96,'#f2c14e',120],['No footage yet',46,'#f2c14e',70],[shot.label,60,'#ffffff',120],[shot.purpose,40,'#ffffff',300]] as const){
     let image:Buffer,height:number,at:number=size;
     do{
       image=await sharp({text:{text:'<span foreground="'+color+'">'+xml(value)+'</span>',font:'Arial Bold '+at,width:900,align:'centre',wrap:'word-char',rgba:true}}).png().toBuffer();
-      height=(await sharp(image).metadata()).height??0;at-=2;
-    }while(height>most&&at>=22);
+      height=(await sharp(image).metadata()).height??0;at-=4;
+    }while(height>most&&at>=20);
     if(height>most)image=await sharp(image).extract({left:0,top:0,width:(await sharp(image).metadata()).width!,height:most}).png().toBuffer();
     const {width=0}=await sharp(image).metadata();
     layers.push({input:image,left:Math.round((1080-width)/2),top:y});y+=Math.min(height,most)+36;

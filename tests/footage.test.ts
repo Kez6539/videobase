@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import {copyFile,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import sharp from 'sharp';
 import raw from '../examples/defined-detail.json' with {type:'json'};
 import taxi from '../examples/defined-detail-taxi.json' with {type:'json'};
 import {saveConcept} from '../src/dialogue.ts';
 import {audit,candidateCoverage,dialogueHash,footageFindings,isPlaceholder,projectSchema,timelineDuration,type Project} from '../src/project.ts';
 import {loadProject,saveJson} from '../src/io.ts';
+import {placeholderCard} from '../src/render.ts';
 import {planShots} from '../src/shots.ts';
 import {addShotList,newDraft} from '../web/drafts.ts';
 import {broker,clips,idea,rows} from './broker.ts';
@@ -106,4 +108,13 @@ describe('adding footage from the command line',{concurrency:3,skip:canRender?fa
   assert.deepEqual(p.timeline.slice(1),before.timeline.slice(1));assert.equal(p.policy.voiceStart,13.3);assert.ok(Math.abs(p.music!.start-(before.music!.start-.5))<.01);
   assert.ok(!p.assets.some(a=>a.id==='taxi-acted-scene'));assert.ok(p.assets.some(a=>a.id==='logo'));
  }));
+});
+
+test('a placeholder says what it is, and long words stay above the captions',async()=>{
+ const root=await mkdtemp(path.join(tmpdir(),'videobase-card-'));
+ try{for(const purpose of ['A desk & drawer <shut>','Two colleagues sort forty phones by hand. '.repeat(60),'x'.repeat(900)])for(const [profile,height,captions] of [['reels',1920,1000],['feed',1350,1000]] as const){
+  const file=path.join(root,'card.png');await placeholderCard({...broker().timeline[0]!,purpose},profile,file);
+  const below=await sharp(await sharp(file).extract({left:0,top:captions,width:1080,height:height-captions}).png().toBuffer()).stats();assert.ok(below.channels.slice(0,3).every(c=>c.stdev===0),profile+' words reach the captions');
+  if(process.env['FILMS']&&purpose.length>2000)await copyFile(file,path.join(process.env['FILMS'],`long-${profile}.png`));
+ }}finally{await rm(root,{recursive:true,force:true});}
 });
