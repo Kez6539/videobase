@@ -1,42 +1,23 @@
 import {after,before,describe,test} from 'node:test';
 import assert from 'node:assert/strict';
-import {execFile,spawnSync} from 'node:child_process';
+import {execFile} from 'node:child_process';
 import {copyFile,cp,mkdtemp,readFile,readdir,rm,stat,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
-import raw from '../examples/defined-detail.json' with {type:'json'};
-import {digest,projectSchema,reviewStatus,stageHash,type Project} from '../src/project.ts';
+import {reviewStatus,stageHash,type Project} from '../src/project.ts';
 import {fileDigest,loadProject,saveJson} from '../src/io.ts';
+import {canRender,ffmpeg,tinyAdvert,vb} from './tiny.ts';
 
-const cli=fileURLToPath(new URL('../src/cli.ts',import.meta.url)),tsx=import.meta.resolve('tsx');
-const ffmpeg=process.env['FFMPEG_PATH']??'ffmpeg',ffprobe=process.env['FFPROBE_PATH']??'ffprobe';
-const has=(program:string)=>spawnSync(program,['-version']).status===0;
-
-describe('releasing both films of an advert',{concurrency:3,skip:has(ffmpeg)&&has(ffprobe)?false:'needs FFmpeg and FFprobe'},()=>{
+describe('releasing both films of an advert',{concurrency:3,skip:canRender?false:'needs FFmpeg and FFprobe'},()=>{
  let made:string;
  before(async()=>{
   made=await mkdtemp(path.join(tmpdir(),'videobase-release-'));
-  const ff=(...args:string[])=>promisify(execFile)(ffmpeg,['-v','error','-y',...args]);
-  await ff('-f','lavfi','-i','color=c=blue:s=108x192:r=30:d=1',path.join(made,'shot.mp4'));
-  await ff('-f','lavfi','-i','sine=f=220:d=0.8',path.join(made,'voice.wav'));
-  const p=projectSchema.parse(structuredClone(raw));
-  const asset=async(id:string,file:string,kind:'video'|'audio')=>({id,path:file,kind,sha256:fileDigest(await readFile(path.join(made,file)))});
-  p.id='tiny';p.assets=[await asset('shot','shot.mp4','video'),await asset('voice','voice.wav','audio')];
-  delete p.brand.logo;delete p.brand.sceneLogo;delete p.brand.fontAsset;
-  const shot={...p.timeline[0]!,id:'shot',kind:'video' as const,assetId:'shot',sourceStart:0,duration:1,audioUntil:0,spoken:false};delete shot.framing;
-  p.timeline=[shot,{...shot,id:'close',kind:'card',duration:1}];
-  p.script={...p.script,format:'caption-led',lines:[],displayCopy:[{text:'Hello',start:0,end:.5}],captions:[{kind:'display',text:'Hello',start:0,end:.5},{kind:'narration',text:p.script.closingCopy,start:.5,end:1.3}]};
-  Object.assign(p.policy,{minEndcardSeconds:1,maxNarrationWpm:9999,minReactionSeconds:0,voiceStart:.5});
-  Object.assign(p.voice,{recordingAsset:'voice',recordingDuration:.8,recordingScriptHash:await digest(p.script.closingCopy)});
-  p.authorization={mode:'agent-directed-development',instruction:'Test fixture only.',at:'2026-01-01T00:00:00.000Z',grantedBy:'user'};
-  await saveJson(path.join(made,'project.json'),projectSchema.parse(p));
+  await tinyAdvert(made);
   for(const profile of ['reels','feed']){const r=await vb(made,'render',profile,'candidate');assert.equal(r.code,0,r.stderr);}
  });
  after(()=>rm(made,{recursive:true,force:true}));
 
- const vb=(root:string,command:string,...args:string[]):Promise<{code:number;stdout:string;stderr:string}>=>promisify(execFile)(process.execPath,['--import',tsx,cli,command,'project.json',...args],{cwd:root}).then(r=>({code:0,...r}),(e:{code:number;stdout:string;stderr:string})=>e);
  // A copy of the advert with both films rendered from the same edit.
  const advert=async(work:(root:string)=>Promise<void>)=>{const root=await mkdtemp(path.join(tmpdir(),'videobase-advert-'));try{await cp(made,root,{recursive:true});await work(root);}finally{await rm(root,{recursive:true,force:true});}};
  const change=async(root:string,edit:(p:Project)=>void)=>{const file=path.join(root,'project.json'),p=await loadProject(file);edit(p);await saveJson(file,p);};
@@ -100,6 +81,14 @@ describe('releasing both films of an advert',{concurrency:3,skip:has(ffmpeg)&&ha
   const sha256=fileDigest(await readFile(path.join(root,'logo.png')));
   await change(root,p=>{p.assets.push({id:'logo',path:'logo.png',sha256,kind:'image'});});
   await logo('green');const swapped=await vb(root,'render','reels','candidate');assert.equal(swapped.code,1);assert.match(swapped.stderr,/Asset hash changed: logo/);
+ }));
+ test('a draft keeps the fingerprint and edit of its file, and leaves the linked film and its edit alone',()=>advert(async root=>{
+  const linked='a'.repeat(64);await change(root,p=>{p.preview.animaticUrl='https://example.com/old.mp4';p.preview.animaticInputHash=linked;});
+  const r=await vb(root,'render','feed','draft');assert.equal(r.code,0,r.stderr);
+  const p=await loadProject(path.join(root,'project.json')),record=p.preview.animaticFile!;
+  assert.equal(record.profile,'feed');assert.equal(record.inputHash,await stageHash(p,'animatic'));
+  assert.equal(record.sha256,fileDigest(await readFile(path.join(root,record.path!))));
+  assert.equal(p.preview.animaticUrl,'https://example.com/old.mp4');assert.equal(p.preview.animaticInputHash,linked);
  }));
  test('an edit saved while a film renders is kept, and that film counts as from the earlier edit',()=>advert(async root=>{
   await change(root,p=>{p.brand.headline='First close';});

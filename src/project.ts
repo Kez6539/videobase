@@ -37,7 +37,7 @@ export const projectSchema=z.object({
   reviews:z.array(reviewSchema),
   delivery:z.object({artifacts:z.array(z.object({profile:z.enum(['reels','feed']),path:local,sha256:hash,inputHash:hash.optional()})),technicalChecks:z.array(z.string())}).strict().nullable().default(null),
   comparison:z.object({referenceLabel:z.string(),referenceUrl:https,rejectedLabel:z.string(),rejectedUrl:https,notes:z.array(z.object({topic:z.string(),reference:z.string(),rejected:z.string(),rule:z.string()}))}).strict(),
-  preview:z.object({performanceTakes:z.array(z.object({id,label:z.string(),url:https,sha256:hash,taskId:z.uuid(),status:z.enum(['review','selected-for-edit','not-used']),notes:z.string()}).strict()).optional(),animaticUrl:z.string(),animaticInputHash:hash.optional(),animaticNote:z.string(),referencePoster:https,rejectedPoster:https,candidates:z.array(z.object({profile:z.enum(['reels','feed']),url:https,sha256:hash})).optional()}).strict()
+  preview:z.object({performanceTakes:z.array(z.object({id,label:z.string(),url:https,sha256:hash,taskId:z.uuid(),status:z.enum(['review','selected-for-edit','not-used']),notes:z.string()}).strict()).optional(),animaticUrl:z.string(),animaticInputHash:hash.optional(),animaticFile:z.object({profile:z.enum(['reels','feed']),path:local.optional(),sha256:hash,inputHash:hash}).strict().optional(),animaticNote:z.string(),referencePoster:https,rejectedPoster:https,candidates:z.array(z.object({profile:z.enum(['reels','feed']),url:https,sha256:hash})).optional()}).strict()
 }).strict().superRefine((p,ctx)=>{
   const ids=new Set<string>(); for(const a of p.assets){if(ids.has(a.id))ctx.addIssue({code:'custom',message:'Duplicate asset id: '+a.id});ids.add(a.id);}
   const shots=new Set<string>();for(const s of p.timeline){if(shots.has(s.id))ctx.addIssue({code:'custom',message:'Duplicate shot id: '+s.id});shots.add(s.id);if(s.kind!=='card'&&(!s.assetId||!ids.has(s.assetId)))ctx.addIssue({code:'custom',message:'Missing shot asset: '+s.id});if(s.spoken&&s.speed!==1)ctx.addIssue({code:'custom',message:'Do not time-stretch spoken performances: '+s.id});}
@@ -64,8 +64,8 @@ export function stageInput(p:Project,stage:Stage):unknown {
   if(stage==='animatic')return animatic;
   return {...animatic,generation:p.generation,authorization:p.authorization??null,...(stage==='final'?{delivery:p.delivery,status:p.status}:{}),stage};
 }
-export async function digest(value:unknown):Promise<string>{
-  const bytes=new TextEncoder().encode(canonical(value));
+export async function digest(value:unknown):Promise<string>{return fingerprint(new TextEncoder().encode(canonical(value)));}
+export async function fingerprint(bytes:BufferSource):Promise<string>{
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 }
 export async function stageHash(p:Project,stage:Stage):Promise<string>{return digest(stageInput(p,stage));}
