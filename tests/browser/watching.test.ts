@@ -7,6 +7,7 @@ import path from 'node:path';
 import {promisify} from 'node:util';
 import type {Page} from 'playwright-core';
 import {projectSchema,stageHash,type Project,type Review} from '../../src/project.ts';
+import {fileDigest} from '../../src/io.ts';
 import {at,example,go,open,pick,picture,taxi} from './setup.ts';
 
 const length=21,player='.study-player video',recording='audio[data-evidence="Business-specific voice recording"]';
@@ -20,6 +21,7 @@ async function advert(name:string):Promise<Project>{
   raw.preview.animaticUrl=`https://media.example/${name}-study.webm`;
   raw.preview.candidates=['reels','feed'].map(profile=>({profile,url:`https://media.example/${name}-${profile}.webm`,sha256:'c'.repeat(64)}));
   const p=projectSchema.parse(raw);p.preview.animaticInputHash=await stageHash(p,'animatic');
+  p.preview.animaticFile={profile:'reels',sha256:fileDigest(clip),inputHash:p.preview.animaticInputHash};
   return p;
 }
 before(async()=>{
@@ -43,6 +45,7 @@ async function load(page:Page,project:Project):Promise<void>{
   const chooser=page.waitForEvent('filechooser');await page.click('#importProject');
   await (await chooser).setFiles({name:'advert.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
 }
+const choose=async(page:Page)=>{await page.setInputFiles('#file-pacing',{name:'draft.webm',mimeType:'video/webm',buffer:clip});await page.waitForSelector('#film-pacing.checked');await ready(page,player);};
 const ready=(page:Page,media:string)=>page.waitForFunction(s=>(document.querySelector(s) as HTMLMediaElement|null)?.readyState===4,media);
 // Runs in the page, so the waits are the player's own time and not the test's.
 const press=(page:Page,media:string,script:string)=>page.evaluate<number>(`(async()=>{let real=0;const m=document.querySelector(${JSON.stringify(media)}),wait=ms=>new Promise(r=>setTimeout(r,ms)),listen=async ms=>{const from=m.currentTime;await wait(ms);real+=m.currentTime-from;},union=()=>{m.pause();let sum=0;for(let i=0;i<m.played.length;i++)sum+=m.played.end(i)-m.played.start(i);return sum;};${script};m.pause();await wait(100);return real;})()`);
@@ -80,7 +83,7 @@ describe('only time really played counts as watching',{concurrency:3},()=>{for(c
 });});
 
 for(const width of [1440,390])test(`a film watched through is approved, and a receipt names only its own advert and stage (${width})`,async()=>{
-  const page=await start(width);
+  const page=await start(width);await choose(page);
   await press(page,player,'await m.play();await new Promise(r=>m.onended=r)');
   await go(page,first.id,'voice');await ready(page,recording);const listened=await press(page,recording,'await m.play();await listen(2000)');
   const study=await decide(page,first,'animatic','approved');
@@ -101,10 +104,10 @@ for(const width of [1440,390])test(`a film watched through is approved, and a re
 });
 
 test('watching an earlier edit is not credited to the current one',async()=>{
-  const page=await start();await press(page,player,'await m.play();await wait(2000)');
+  const page=await start();await choose(page);await press(page,player,'await m.play();await wait(2000)');
   assert.doesNotMatch((await decide(page,first,'animatic')).evidence[1]!,/not confirmed/);
   await go(page,first.id,'edit');await page.click('.brief-editor summary');await page.fill('#closeDuration','9.9');await page.click('#saveStory');await page.waitForSelector('#storyReason.saved');
-  assert.match((await decide(page,first,'animatic')).evidence[1]!,/^Pacing study: [\d.]+ seconds played, not confirmed as the current edit$/);
+  assert.match((await decide(page,first,'animatic')).evidence[1]!,/^Pacing study: [\d.]+ seconds played, file fingerprint [a-f0-9]{64}, not confirmed as the current edit$/);
   const reels='video[data-evidence="Final candidate: reels"]';await ready(page,reels);await press(page,reels,'await m.play();await wait(1000)');
   assert.match((await decide(page,first,'final')).evidence[1]!,/not confirmed as the current edit$/);
   await page.context().close();

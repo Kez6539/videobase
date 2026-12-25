@@ -35,7 +35,7 @@ describe('evidence of who made the narrator recording',{concurrency:4},()=>{
   assert.deepEqual(p.voice.recordingProvenance,{method:'library',referenceVoiceId:adam,reportUrl:record,recordingSHA256:fileDigest(Buffer.from('dummy audio one'))});
   assert.ok(passes(p));assert.equal(recordingIdentity(p).state,'matching');
   assert.deepEqual(p.reviews,[]);assert.equal(await reviewStatus(p,'voice'),'pending');
-  assert.match((await approvalRefusal(p,'voice',()=>0))!,/Listen to the business recording/);
+  assert.match((await approvalRefusal(p,'voice',()=>0,()=>false))!,/Listen to the business recording/);
  }));
  test('a different file loses the old evidence, and the same file keeps it',()=>using(taxi,async({attach})=>{
   const first=await attach('one',...evidence('existing-recording'));assert.ok(passes(first));

@@ -106,6 +106,8 @@ A candidate is refused if any character line would be silent, and the message na
 
 `release` needs one Reels and one Feed film, both rendered from the current edit. It names a film that is missing, listed twice, from an earlier edit, or without a record of its edit. After rendering one format, `render` says if the other still needs doing. Films rendered before this record existed need rendering and approving again. A logo on the closing card must be listed in `assets`, so that a different logo counts as a new edit. You can save changes to the project while a film renders: they are kept, and that film counts as from the earlier edit.
 
+To review, import the project file into the workbench and press **Choose the Reels film**, then do the same for Feed, or choose the draft on The pacing study. The path to each file is shown there. The page checks the file's fingerprint against the one `render` recorded and plays those exact bytes. It refuses an older render, a changed copy or the wrong format. Nothing is uploaded. A refresh forgets the file, so choose it again. A linked film still plays, but the page cannot check it, so it says so and does not accept an approval for it. The saved decision names the fingerprint of each film watched.
+
 Both files are checked against the approved hashes before anything is copied, and the release folder appears only when it is complete. Repeating a release changes nothing. If its folder is already there with missing or different files, `release` names them and leaves the folder alone. It does not publish an advert or launch an advertising campaign.
 
 ## Checks and hosting

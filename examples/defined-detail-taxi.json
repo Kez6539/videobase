@@ -666,6 +666,11 @@
     ],
     "animaticUrl": "https://meetingai.comparethenetworks.com/ads/media/defined-detail-taxi/defined-detail-taxi-reels-picture.mp4",
     "animaticInputHash": "0e0901040558526cbb6082c2df8b119de4098a95fb8c9b83d70baad1d9e9ddd5",
+    "animaticFile": {
+      "profile": "reels",
+      "sha256": "d825e97b1e4626f3472531957d6eed3ec9567a5e6714dafb986a8ab14b150c17",
+      "inputHash": "0e0901040558526cbb6082c2df8b119de4098a95fb8c9b83d70baad1d9e9ddd5"
+    },
     "animaticNote": "Approved21-second assembly: actual spoken comedy, matching wash/result, closing music. Exact Adam read pending with no substitute mixed. Planned narration caption times must be updated when the real library read arrives.",
     "referencePoster": "https://meetingai.comparethenetworks.com/ads/media/facebook-ready/wedding/reels/poster.jpg",
     "rejectedPoster": "https://meetingai.comparethenetworks.com/ads/media/defined-detail-kitchens-next/poster-reels.jpg"

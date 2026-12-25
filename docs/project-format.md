@@ -12,6 +12,7 @@
 - `generation`: an optional exact tool request, workspace and current credit quote. It is null in the supplied project.
 - `reviews`: explicit reviewer decisions and evidence, attached to hashes of the relevant inputs. The latest dated decision wins. Historical approvals cannot override newer feedback by being imported later.
 - `delivery`: exact candidate paths and hashes; final approval includes this evidence. Each film's `inputHash` is the timing hash of the edit it was rendered from, written by `render`. Older files without it still open and keep their review history, but cannot be released until both films are rendered again.
+- `preview.animaticFile`: the last draft `render` made: its format, path, SHA-256 and the timing hash of its edit. Only this file can be approved on Pacing study. `preview.animaticUrl` is an optional address to play a hosted copy, and `preview.animaticInputHash` is the edit that hosted copy was made from. Update the two together. `render` never changes them. `preview.candidates` are optional hosted copies of the finished films.
 
 ## Hash scope
 

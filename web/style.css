@@ -45,3 +45,5 @@ details:not([open]):has(.not-saved:not([hidden]))>summary::after{content:'Not sa
 .voice-card .reason{margin:0}
 .folds.after{margin-top:25px}.fold-body li+li{margin-top:8px}
 .study-player video{scroll-margin:20px}
+.pending-note.checked{background:#e2eacb;color:#435a28}.pending-note:focus{outline:2px solid currentColor;outline-offset:2px}.study-player>.pending-note:first-child,.film-card>.pending-note{margin:0 0 14px;max-width:none}.film-card>.pending-note{color:#6d5a3e}.film-card>.pending-note.checked{color:#435a28}
+.review-layout+.comparison{margin-top:28px}.choose-film{margin-bottom:16px}.choose-film .small{margin:10px 0;overflow-wrap:anywhere}

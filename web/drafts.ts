@@ -108,7 +108,7 @@ export function newDraft(supplied:Project,name:string,product:string,projects:Pr
   next.timeline=[{id:'close',label:'Closing card',kind:'card',sourceStart:0,duration:5,audioUntil:0,spoken:false,speed:1,purpose:'Build the brief and script first.',voicePlaceholder:true}];
   next.creative=emptyCreative(name,product);
   delete next.authorization;next.reviews=[];next.delivery=null;next.generation=null;next.policy.maxCredits=0;
-  next.preview.animaticUrl='';delete next.preview.animaticInputHash;delete next.preview.candidates;
+  next.preview.animaticUrl='';delete next.preview.animaticInputHash;delete next.preview.animaticFile;delete next.preview.candidates;
   next.preview.animaticNote='No timing study yet. Complete the brief and script before producing footage.';
   return next;
 }
