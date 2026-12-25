@@ -35,7 +35,7 @@ export const projectSchema=z.object({
   music:z.object({assetId:id,start:z.number().nonnegative(),volumeDb:z.number().min(-60).max(0),fadeIn:z.number().nonnegative(),fadeOut:z.number().nonnegative()}).strict().optional(),
   generation:generationSchema.nullable(),
   reviews:z.array(reviewSchema),
-  delivery:z.object({artifacts:z.array(z.object({profile:z.enum(['reels','feed']),path:local,sha256:hash})),technicalChecks:z.array(z.string())}).strict().nullable().default(null),
+  delivery:z.object({artifacts:z.array(z.object({profile:z.enum(['reels','feed']),path:local,sha256:hash,inputHash:hash.optional()})),technicalChecks:z.array(z.string())}).strict().nullable().default(null),
   comparison:z.object({referenceLabel:z.string(),referenceUrl:https,rejectedLabel:z.string(),rejectedUrl:https,notes:z.array(z.object({topic:z.string(),reference:z.string(),rejected:z.string(),rule:z.string()}))}).strict(),
   preview:z.object({performanceTakes:z.array(z.object({id,label:z.string(),url:https,sha256:hash,taskId:z.uuid(),status:z.enum(['review','selected-for-edit','not-used']),notes:z.string()}).strict()).optional(),animaticUrl:z.string(),animaticInputHash:hash.optional(),animaticNote:z.string(),referencePoster:https,rejectedPoster:https,candidates:z.array(z.object({profile:z.enum(['reels','feed']),url:https,sha256:hash})).optional()}).strict()
 }).strict().superRefine((p,ctx)=>{
@@ -228,5 +228,16 @@ export function candidateCoverage(p:Project):Finding[]{
   }
  }
  return findings;
+}
+export const filmNames={reels:'Reels',feed:'Feed'} as const;
+// Why the finished films cannot go out together. The files themselves are checked at release.
+export async function filmProblems(p:Project):Promise<string[]>{
+ const edit=await stageHash(p,'animatic');
+ return (['reels','feed'] as const).flatMap(profile=>{
+  const films=(p.delivery?.artifacts??[]).filter(a=>a.profile===profile),name=filmNames[profile];
+  if(!films.length)return [`There is no ${name} film. Render ${name}.`];
+  const fault=films.length>1?`is listed ${films.length} times`:!films[0]!.inputHash?'has no record of its edit':films[0]!.inputHash!==edit?'is from an earlier edit':'';
+  return fault?[`The ${name} film ${fault}. Render ${name} again.`]:[];
+ });
 }
 export async function dialogueHash(p:Project):Promise<string>{return digest(p.script.lines.map(l=>({speaker:l.speaker,text:l.text})));}

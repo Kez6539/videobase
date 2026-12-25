@@ -44,9 +44,18 @@ test('timing approval says whether the study is missing, out of date or not watc
 test('spend approval stays refused without a priced request',async()=>{
  assert.match((await approvalRefusal(make(),'spend',heard()))!,/priced/);
 });
+test('final approval names a film that is missing, repeated, from an earlier edit or has no edit recorded',async()=>{
+ const p=make(films),all=()=>999;
+ assert.match((await approvalRefusal(p,'final',all))!,/Reels film has no record of its edit.*Feed film has no record of its edit.*import the updated project/);
+ const edit=await stageHash(p,'animatic'),[reels,feed]=p.delivery!.artifacts;reels!.inputHash=feed!.inputHash=edit;
+ assert.equal(await approvalRefusal(p,'final',all),undefined);
+ p.delivery!.artifacts=[reels!];assert.match((await approvalRefusal(p,'final',all))!,/^There is no Feed film/);
+ p.delivery!.artifacts=[reels!,feed!,feed!];assert.match((await approvalRefusal(p,'final',all))!,/^The Feed film is listed 2 times/);
+ p.delivery!.artifacts=[reels!,{...feed!,inputHash:sha}];assert.match((await approvalRefusal(p,'final',all))!,/^The Feed film is from an earlier edit/);
+});
 test('final approval names only the films still to watch',async()=>{
  assert.match((await approvalRefusal(make(),'final',heard()))!,/no finished films/i);
- const p=make(films),all=timelineDuration(p);
+ const p=make(films),all=timelineDuration(p);for(const a of p.delivery!.artifacts)a.inputHash=await stageHash(p,'animatic');
  const one=(await approvalRefusal(p,'final',heard({'Final candidate: reels':all})))!;
  assert.match(one,/feed/);assert.doesNotMatch(one,/reels/);
  assert.equal(await approvalRefusal(p,'final',heard({'Final candidate: reels':all,'Final candidate: feed':all})),undefined);

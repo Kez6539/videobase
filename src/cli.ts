@@ -2,7 +2,7 @@ import {creativeAudit,promptPack} from './creative.ts';
 import path from 'node:path';
 import {readFile,writeFile,mkdir,copyFile} from 'node:fs/promises';
 import {parseArgs,promisify} from 'node:util';
-import {projectSchema,reviewSchema,https,recordingIdentity,recordingMethods,stageHash,reviewStatus,sortReceipt,stages,audit,generationBlockers,timelineDuration,type Stage} from './project.ts';
+import {projectSchema,reviewSchema,https,recordingIdentity,recordingMethods,stageHash,reviewStatus,sortReceipt,stages,audit,generationBlockers,timelineDuration,filmProblems,type Stage} from './project.ts';
 import {loadProject,saveJson,fileDigest,verifyAssets} from './io.ts';
 import {reserveRequest,recordTask} from './spend.ts';
 import {digest} from './project.ts';
@@ -58,7 +58,7 @@ async function main():Promise<void>{
     await mkdir(path.dirname(relative),{recursive:true});await copyFile(source,relative);await saveJson(file,next);const {label,text}=recordingIdentity(next);console.log(`Recording attached and timed.\n${label}. ${text}\nIt still needs a listening review.`);return;
   }
   if(command==='verify-assets'){console.log(await verifyAssets(process.cwd(),p));return;}
-  if(command==='render'){const profile=args[0]??'reels';const mode=args[1]??'draft';if(!['reels','feed'].includes(profile)||!['draft','candidate'].includes(mode))throw Error('Use reels|feed and draft|candidate');const {render}=await import('./render.ts');const result=await render(process.cwd(),p,profile as 'reels'|'feed',mode as 'draft'|'candidate');if(mode==='draft'){p.preview.animaticInputHash=result.inputHash;await saveJson(file,p);}if(mode==='candidate'){const artifacts=(p.delivery?.artifacts??[]).filter(a=>a.profile!==profile);artifacts.push({profile:profile as 'reels'|'feed',path:path.relative(process.cwd(),result.file).replaceAll('\\','/'),sha256:result.sha256});p.delivery={artifacts,technicalChecks:['full-decode','dimensions','duration','audio-48khz']};await saveJson(file,p);}console.log(JSON.stringify(result,null,2));return;}
+  if(command==='render'){const profile=args[0]??'reels';const mode=args[1]??'draft';if(!['reels','feed'].includes(profile)||!['draft','candidate'].includes(mode))throw Error('Use reels|feed and draft|candidate');const {render}=await import('./render.ts');const result=await render(process.cwd(),p,profile as 'reels'|'feed',mode as 'draft'|'candidate');if(mode==='draft'){p.preview.animaticInputHash=result.inputHash;await saveJson(file,p);}if(mode==='candidate'){const artifacts=(p.delivery?.artifacts??[]).filter(a=>a.profile!==profile);artifacts.push({profile:profile as 'reels'|'feed',path:path.relative(process.cwd(),result.file).replaceAll('\\','/'),sha256:result.sha256,inputHash:result.inputHash});p.delivery={artifacts,technicalChecks:['full-decode','dimensions','duration','audio-48khz']};await saveJson(file,p);}console.log(JSON.stringify(result,null,2));if(mode==='candidate'){const left=await filmProblems(p);if(left.length)console.error('Not ready to release. '+left.join(' '));}return;}
   if(command==='release'){const {release}=await import('./render.ts');console.log(await release(process.cwd(),p));return;}
   if(command==='reserve'){console.log(JSON.stringify(await reserveRequest(process.cwd(),p),null,2));return;}
   throw Error('Unknown command: '+command);

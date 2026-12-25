@@ -1,8 +1,9 @@
 import path from 'node:path';
 import {spawn} from 'node:child_process';
-import {mkdir,writeFile,readFile,copyFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+import {mkdir,writeFile,readFile,copyFile,rename,rm,stat} from 'node:fs/promises';
 import sharp,{type OverlayOptions} from 'sharp';
-import {audit,reviewStatus,stageHash,developmentAuthorized,candidateCoverage,exactVoiceIdentityFindings,dialogueHash,type Project} from './project.ts';
+import {audit,reviewStatus,stageHash,developmentAuthorized,candidateCoverage,exactVoiceIdentityFindings,dialogueHash,canonical,filmNames,filmProblems,type Project} from './project.ts';
 import {fileDigest,verifyAssets,assetPath,saveJson} from './io.ts';
 import {sourceSoundFindings} from './sound.ts';
 
@@ -128,11 +129,40 @@ export async function render(root:string,p:Project,profile:'reels'|'feed',mode:'
   return {file:output,sha256,report,inputHash:await stageHash(p,'animatic')};
 }
 export async function release(root:string,p:Project):Promise<string>{
-  if(await reviewStatus(p,'final')!=='approved')throw Error('The exact candidate files need final human approval');
-  const identityBlocks=exactVoiceIdentityFindings(p);if(identityBlocks.length)throw Error(identityBlocks.map(f=>f.message).join('\n'));
+  const refusals=await filmProblems(p);
+  if(await reviewStatus(p,'final')!=='approved')refusals.push('The exact candidate files need final human approval');
+  refusals.push(...exactVoiceIdentityFindings(p).map(f=>f.message));
+  if(refusals.length)throw Error(refusals.join('\n'));
   if(!developmentAuthorized(p))for(const stage of ['brief','script','voice','animatic'] as const)if(await reviewStatus(p,stage)!=='approved')throw Error('Stale '+stage+' review');
-  if(!p.delivery?.artifacts.length)throw Error('No candidate artifacts');
-  const destination=path.join(root,'.videobase','releases',p.id,(await stageHash(p,'final')).slice(0,16));await mkdir(destination,{recursive:true});
-  for(const artifact of p.delivery.artifacts){const source=await assetPath(root,artifact.path);if(fileDigest(await readFile(source))!==artifact.sha256)throw Error('Candidate changed after review');await copyFile(source,path.join(destination,p.id+'-'+artifact.profile+'.mp4'));}
-  await saveJson(path.join(destination,'release.json'),{project:p.id,reviews:p.reviews,artifacts:p.delivery.artifacts});return destination;
+  const artifacts=p.delivery?.artifacts??[],films:Array<{name:string;bytes:Buffer;sha256:string}>=[],damaged:string[]=[];
+  for(const a of artifacts){
+    const film='The '+filmNames[a.profile]+' film';
+    try{
+      const bytes=await readFile(await assetPath(root,a.path));
+      if(fileDigest(bytes)!==a.sha256)damaged.push(film+' has changed since it was reviewed: '+a.path);
+      films.push({name:p.id+'-'+a.profile+'.mp4',bytes,sha256:a.sha256});
+    }catch(error){if(!missing(error))throw error;damaged.push(film+' cannot be found: '+a.path);}
+  }
+  if(damaged.length)throw Error(damaged.join('\n')+'\nNothing was released. Render it again and review it, or put the reviewed file back.');
+  const destination=path.join(root,'.videobase','releases',p.id,(await stageHash(p,'final')).slice(0,16));
+  if(await alreadyReleased(destination,p,films))return destination;
+  const temporary=destination+'.'+randomUUID()+'.tmp';await mkdir(temporary,{recursive:true});
+  try{
+    for(const film of films)await writeFile(path.join(temporary,film.name),film.bytes);
+    await saveJson(path.join(temporary,'release.json'),{project:p.id,reviews:p.reviews,artifacts});
+    // Another release of the same films may have finished first.
+    await rename(temporary,destination).catch(async(error:unknown)=>{if(!await alreadyReleased(destination,p,films))throw error;});
+  }finally{await rm(temporary,{recursive:true,force:true});}
+  return destination;
+}
+const missing=(error:unknown)=>(error as NodeJS.ErrnoException).code==='ENOENT';
+// An existing release is never written to. Later reviews of the same films do not make it different.
+async function alreadyReleased(folder:string,p:Project,films:Array<{name:string;sha256:string}>):Promise<boolean>{
+  if(!await stat(folder).catch((error:unknown)=>{if(missing(error))return undefined;throw error;}))return false;
+  const wrong:string[]=[];
+  for(const film of films)if(await readFile(path.join(folder,film.name)).then(fileDigest,()=>'')!==film.sha256)wrong.push(film.name);
+  const record=await readFile(path.join(folder,'release.json'),'utf8').then(text=>JSON.parse(text) as {project?:unknown;artifacts?:unknown}|null).catch(()=>null);
+  if(canonical([record?.project,record?.artifacts])!==canonical([p.id,p.delivery?.artifacts]))wrong.push('release.json');
+  if(wrong.length)throw Error('A release already exists in '+folder+', but these files are missing or different: '+wrong.join(', ')+'. It was left alone. Move that folder away, then release again.');
+  return true;
 }

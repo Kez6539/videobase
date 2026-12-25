@@ -1,4 +1,4 @@
-import {exactVoiceIdentityFindings,projectSchema,stageHash,timelineDuration,type Project,type Stage} from '../src/project.ts';
+import {exactVoiceIdentityFindings,filmProblems,projectSchema,stageHash,timelineDuration,type Project,type Stage} from '../src/project.ts';
 
 const watchedShare=.8;
 const progress=(verb:string,seconds:number,needed:number)=>`You have ${verb} ${Math.floor(seconds)} of the ${Math.ceil(needed)} seconds needed, at normal speed with the sound on.`;
@@ -27,6 +27,8 @@ export async function approvalRefusal(p:Project,stage:Stage,heard:(label:string)
   if(stage==='final'){
     const artifacts=p.delivery?.artifacts??[],candidates=p.preview.candidates??[];
     if(!artifacts.length||!candidates.length)return 'There are no finished films to approve yet.';
+    const problems=await filmProblems(p);
+    if(problems.length)return `${problems.join(' ')} Then import the updated project before approving it.`;
     const wrong=artifacts.filter(a=>!candidates.some(c=>c.profile===a.profile&&c.sha256===a.sha256));
     if(wrong.length)return `The ${wrong.map(a=>a.profile).join(' and ')} film on this page does not match the finished file. Import the updated project before approving it.`;
     const needed=timelineDuration(p)*watchedShare;
