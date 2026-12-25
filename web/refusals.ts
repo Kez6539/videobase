@@ -17,15 +17,15 @@ export async function approvalRefusal(p:Project,stage:Stage,heard:(label:string)
     if(exactVoiceIdentityFindings(p).length)return 'This advert needs the exact selected narrator. The current recording is not confirmed as that voice, so it cannot be approved.';
     if(!p.voice.recordingDuration)return 'The recording has no length saved with it, so listening cannot be checked. Attach the recording again.';
     const seconds=heard('Business-specific voice recording'),needed=p.voice.recordingDuration*watchedShare;
-    if(seconds<needed)return `Listen to the business recording on Voice & script first. ${progress('heard',seconds,needed)}`;
+    if(seconds<needed)return `Listen to the business recording above first. ${progress('heard',seconds,needed)}`;
   }
   if(stage==='animatic'){
     const edit=await stageHash(p,'animatic'),film=films(p,stage,edit)[0];
     if(!film)return 'There is no timing study to approve yet.';
     if(!film.record||!isCurrent(film,edit))return `The timing study ${film.record||film.link?.fault?'belongs to an earlier edit':'cannot be confirmed as the current edit'}. Render it again and import the updated project before approving it.`;
-    if(!opened(film.record.sha256))return `Choose the ${film.name} on The pacing study first, so the page can check it and play it.`;
+    if(!opened(film.record.sha256))return `Choose the ${film.name} above first, so the page can check it and play it.`;
     const seconds=heard('Pacing study'),needed=timelineDuration(p)*watchedShare;
-    if(seconds<needed)return `Watch the film on The pacing study first. ${progress('watched',seconds,needed)}`;
+    if(seconds<needed)return `Watch the film above first. ${progress('watched',seconds,needed)}`;
   }
   if(stage==='spend'&&(!p.generation?.enabled||p.policy.maxCredits===0))return 'There is no priced generation request, so spend cannot be approved.';
   if(stage==='final'){
@@ -34,10 +34,10 @@ export async function approvalRefusal(p:Project,stage:Stage,heard:(label:string)
     const problems=await filmProblems(p);
     if(problems.length)return `${problems.join(' ')} Then import the updated project before approving it.`;
     const unchecked=artifacts.filter(a=>!opened(a.sha256));
-    if(unchecked.length)return `Choose the ${unchecked.map(a=>filmNames[a.profile]+' film').join(' and the ')} below first, so the page can check ${unchecked.length===1?'it and play it':'them and play them'}.`;
+    if(unchecked.length)return `Choose the ${unchecked.map(a=>filmNames[a.profile]+' film').join(' and the ')} above first, so the page can check ${unchecked.length===1?'it and play it':'them and play them'}.`;
     const needed=timelineDuration(p)*watchedShare;
     const left=artifacts.map(a=>({profile:a.profile,seconds:heard('Final candidate: '+a.profile)})).filter(a=>a.seconds<needed);
-    if(left.length)return `Watch the finished film${left.length===1?'':'s'} below first, at normal speed with the sound on. Watched so far: ${left.map(a=>`${a.profile} ${Math.floor(a.seconds)} of ${Math.ceil(needed)} seconds`).join(', ')}.`;
+    if(left.length)return `Watch the finished film${left.length===1?'':'s'} above first, at normal speed with the sound on. Watched so far: ${left.map(a=>`${a.profile} ${Math.floor(a.seconds)} of ${Math.ceil(needed)} seconds`).join(', ')}.`;
   }
   return undefined;
 }

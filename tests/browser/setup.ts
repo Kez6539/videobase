@@ -28,7 +28,7 @@ export async function open(width:number,hash='',options:BrowserContextOptions={}
   await page.goto(url+hash);await page.waitForSelector('main');
   return page;
 }
-export const at=(page:Page,project:string,step:string)=>page.waitForFunction(([p,s])=>location.hash===`#${p}/${s}`&&document.querySelector('nav .active')?.getAttribute('data-tab')===s&&(document.querySelector('#projectSelect') as HTMLSelectElement).value===p,[project,step] as const);
+export const at=(page:Page,project:string,step:string)=>page.waitForFunction(([p,s])=>(location.hash===`#${p}/${s}`||s==='review'&&location.hash.startsWith(`#${p}/review/`))&&document.querySelector('nav .active')?.getAttribute('data-tab')===s&&(document.querySelector('#projectSelect') as HTMLSelectElement).value===p,[project,step] as const);
 export const go=async(page:Page,project:string,step:string)=>{await page.click(`[data-tab=${step}]`);await at(page,project,step);};
 export const pick=async(page:Page,project:string,step:string)=>{await page.selectOption('#projectSelect',project);await at(page,project,step);};
 export const picture=async(page:Page,name:string,width:number)=>{if(shots)await page.screenshot({path:`${shots}-${name}-${width}.png`});};

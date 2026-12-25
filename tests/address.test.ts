@@ -5,6 +5,8 @@ import {holdWords} from '../web/held.ts';
 
 test('an address names a project and a step, and an unknown step opens the first one',()=>{
   assert.deepEqual(readAddress(address('taxi-1','review')),{project:'taxi-1',step:'review'});
+  assert.deepEqual(readAddress(address('taxi-1','review','voice')),{project:'taxi-1',step:'review',stage:'voice'});
+  for(const hash of ['#taxi-1/review/nonsense','#taxi-1/edit/voice'])assert.equal(readAddress(hash).stage,undefined);
   assert.deepEqual(readAddress(''),{project:'',step:'creative'});
   assert.deepEqual(readAddress('#taxi-1'),{project:'taxi-1',step:'creative'});
   assert.deepEqual(readAddress('#taxi-1/nonsense'),{project:'taxi-1',step:'creative'});

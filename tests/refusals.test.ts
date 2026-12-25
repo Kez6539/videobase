@@ -28,7 +28,7 @@ test('brief and script have nothing to watch or hear before approval',async()=>{
 test('voice approval says whether the recording is missing, the wrong narrator or not heard enough',async()=>{
  assert.match((await approvalRefusal(make(),'voice',heard(),opened))!,/no recording/i);
  const p=make(recorded);
- assert.match((await approvalRefusal(p,'voice',heard({'Business-specific voice recording':3}),opened))!,/3 of the 8 seconds.*Voice & script|Voice & script.*3 of the 8 seconds/);
+ assert.match((await approvalRefusal(p,'voice',heard({'Business-specific voice recording':3}),opened))!,/recording above first.*3 of the 8 seconds/);
  assert.ok(await approvalRefusal(p,'voice',heard({'Business-specific voice recording':7.9}),opened));
  assert.equal(await approvalRefusal(p,'voice',heard({'Business-specific voice recording':8}),opened),undefined);
  assert.match((await approvalRefusal(make(p=>{recorded(p);p.voice.requireExactSelectedVoice=true;}),'voice',heard({'Business-specific voice recording':10}),opened))!,/narrator/);
@@ -38,7 +38,7 @@ test('timing approval says whether the study is missing, out of date, not checke
  const current=make(),edit=await stageHash(current,'animatic');current.preview.animaticFile={profile:'reels',sha256:sha,inputHash:edit};
  const need=timelineDuration(current)*.8,all=heard({'Pacing study':need});
  assert.match((await approvalRefusal(current,'animatic',all,unopened))!,/Choose the Reels draft/);
- assert.match((await approvalRefusal(current,'animatic',heard(),opened))!,/pacing study/i);
+ assert.match((await approvalRefusal(current,'animatic',heard(),opened))!,/Watch the film above first/);
  assert.equal(await approvalRefusal(current,'animatic',all,opened),undefined);
  current.policy.voiceStart+=1;
  assert.match((await approvalRefusal(current,'animatic',all,opened))!,/earlier edit/);

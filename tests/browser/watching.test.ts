@@ -91,7 +91,7 @@ for(const width of [1440,390])test(`a film watched through is approved, and a re
   const read=await decide(page,first,'voice');
   assert.ok(Math.abs(seconds(read)-listened)<.4,`${seconds(read)} seconds counted, ${listened} played`);assert.deepEqual(read.evidence.slice(1).map(x=>x.split(':')[0]),['Business-specific voice recording']);
   assert.equal((await decide(page,first,'script')).evidence.length,1);
-  const reels='video[data-evidence="Final candidate: reels"]';await ready(page,reels);await press(page,reels,'await m.play();await wait(2000)');
+  const reels='video[data-evidence="Final candidate: reels"]';await page.selectOption('#reviewStage','final');await ready(page,reels);await press(page,reels,'await m.play();await wait(2000)');
   const final=await decide(page,first,'final');assert.ok(seconds(final)>0);assert.deepEqual(final.evidence.slice(1).map(x=>x.split(':').slice(0,2).join(':')),['Final candidate: reels']);
 
   await pick(page,second.id,'review');await go(page,second.id,'edit');await ready(page,player);const watched=await press(page,player,'await m.play();await listen(2000)');
@@ -108,7 +108,7 @@ test('watching an earlier edit is not credited to the current one',async()=>{
   assert.doesNotMatch((await decide(page,first,'animatic')).evidence[1]!,/not confirmed/);
   await go(page,first.id,'edit');await page.click('.brief-editor summary');await page.fill('#closeDuration','9.9');await page.click('#saveStory');await page.waitForSelector('#storyReason.saved');
   assert.match((await decide(page,first,'animatic')).evidence[1]!,/^Pacing study: [\d.]+ seconds played, file fingerprint [a-f0-9]{64}, not confirmed as the current edit$/);
-  const reels='video[data-evidence="Final candidate: reels"]';await ready(page,reels);await press(page,reels,'await m.play();await wait(1000)');
+  const reels='video[data-evidence="Final candidate: reels"]';await page.selectOption('#reviewStage','final');await ready(page,reels);await press(page,reels,'await m.play();await wait(1000)');
   assert.match((await decide(page,first,'final')).evidence[1]!,/not confirmed as the current edit$/);
   await page.context().close();
 });
@@ -123,7 +123,7 @@ test('watching one study is not credited to another file put in its place',async
 
 test('players from screens already left are cleared from memory',async()=>{
   const page=await start(),cdp=await page.context().newCDPSession(page);
-  for(let i=0;i<8;i++){await go(page,first.id,'review');await go(page,first.id,'edit');}
+  for(let i=0;i<8;i++){await go(page,first.id,'review');await page.selectOption('#reviewStage','final');await ready(page,'#covers video');await go(page,first.id,'edit');}
   await cdp.send('HeapProfiler.collectGarbage');
   const {result}=await cdp.send('Runtime.evaluate',{expression:'HTMLMediaElement.prototype'}),{objects}=await cdp.send('Runtime.queryObjects',{prototypeObjectId:result.objectId!});
   const held=await cdp.send('Runtime.callFunctionOn',{objectId:objects.objectId!,functionDeclaration:'function(){return this.length}',returnByValue:true});

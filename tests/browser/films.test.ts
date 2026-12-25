@@ -35,6 +35,7 @@ describe('the film approved is the film that was rendered',{skip:canRender?false
   await (await chooser).setFiles({name:'advert.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(opened))});
   await at(page,project.id,'creative');return {page,sent};
  }
+ const finals=async(page:Page)=>{await go(page,project.id,'review');await page.selectOption('#reviewStage','final');await page.waitForSelector('#covers[data-stage=final]');};
  const choose=async(page:Page,id:string,source:string)=>{const chooser=page.waitForEvent('filechooser');await page.click(`[data-choose=${id}]`);await (await chooser).setFiles(source);};
  const refused=async(page:Page,id:string,source:string,why:RegExp)=>{await page.evaluate(i=>{document.querySelector('#filmReason-'+i)!.textContent='';},id);await choose(page,id,source);await page.waitForFunction(([i,s])=>new RegExp(s!).test(document.querySelector('#filmReason-'+i+':not([hidden])')?.textContent??''),[id,why.source] as const);};
  const accepted=async(page:Page,id:string,source:string)=>{await choose(page,id,source);await page.waitForSelector(`#film-${id}.checked`);};
@@ -70,14 +71,14 @@ describe('the film approved is the film that was rendered',{skip:canRender?false
  });
 
  for(const width of [1440,390])test(`a swapped or changed film is refused, and the right pair is approved and released (${width})`,async()=>{
-  const {page,sent}=await start(width);await go(page,project.id,'review');
+  const {page,sent}=await start(width);await finals(page);
   for(const id of ['reels','feed'])assert.match(await note(page,id),/linked film is not the (Reels|Feed) film last rendered/);
   await page.fill('#reviewNote','Words not saved yet');
   await refused(page,'reels',feed,/That is the Feed film. Choose the Reels film here/);await refused(page,'feed',reels,/That is the Reels film/);await refused(page,'reels',changed,/not the Reels film on record/);
   await picture(page,'films-choose-pair',width);await fits(page);
-  assert.match(await approve(page,'final'),/Choose the Reels film and the Feed film below/);
+  assert.match(await approve(page,'final'),/Choose the Reels film and the Feed film above/);
   await page.fill('#reviewNote','Words not saved yet');await accepted(page,'reels',reels);assert.equal(await page.inputValue('#reviewNote'),'Words not saved yet');
-  assert.match(await approve(page,'final'),/Choose the Feed film below/);
+  assert.match(await approve(page,'final'),/Choose the Feed film above/);
   await accepted(page,'feed',feed);await picture(page,'films-checked-pair',width);
   for(const [id,source] of [['reels',reels],['feed',feed]] as const)assert.equal(await playing(page,film(id)),fileDigest(await readFile(source)));
   await watch(page,film('reels'));assert.match(await approve(page,'final'),/feed 0 of/);
@@ -98,7 +99,7 @@ describe('the film approved is the film that was rendered',{skip:canRender?false
   for(const a of earlier.delivery!.artifacts)delete a.inputHash;for(const c of earlier.preview.candidates!)c.sha256=earlier.delivery!.artifacts.find(a=>a.profile===c.profile)!.sha256;
   const {page}=await start(390,earlier);await go(page,project.id,'edit');
   assert.match(await note(page,'pacing'),/cannot be confirmed as the current edit. Render it again/);await watch(page,study);
-  assert.match(await approve(page,'animatic'),/cannot be confirmed/);
+  assert.match(await approve(page,'animatic'),/cannot be confirmed/);await finals(page);
   for(const id of ['reels','feed'])assert.match(await note(page,id),/cannot be confirmed/);
   assert.equal(await page.locator('[data-choose]').count(),0);await page.context().close();
  });
@@ -117,7 +118,7 @@ describe('the film approved is the film that was rendered',{skip:canRender?false
 
  test('a rejected film with no link says why there is nothing to play',async()=>{
   const rejected=structuredClone(project);rejected.status='rejected';delete rejected.preview.candidates;for(const a of rejected.delivery!.artifacts)delete a.inputHash;
-  const {page}=await start(390,rejected);await go(page,project.id,'review');
+  const {page}=await start(390,rejected);await go(page,project.id,'review');assert.equal(await page.inputValue('#reviewStage'),'final');
   for(const id of ['reels','feed'])assert.match(await note(page,id),/has no record of its edit/);
   await page.context().close();
  });
@@ -126,6 +127,6 @@ describe('the film approved is the film that was rendered',{skip:canRender?false
   const fresh=structuredClone(project);fresh.preview.animaticUrl='';delete fresh.preview.animaticInputHash;delete fresh.preview.candidates;
   const {page}=await start(390,fresh);await go(page,project.id,'edit');
   assert.equal(await page.locator(study).count(),0);await accepted(page,'pacing',draft);await watch(page,study);
-  await go(page,project.id,'review');await accepted(page,'feed',feed);await watch(page,film('feed'));await page.context().close();
+  await finals(page);await accepted(page,'feed',feed);await watch(page,film('feed'));await page.context().close();
  });
 });
