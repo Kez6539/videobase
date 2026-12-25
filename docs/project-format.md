@@ -11,7 +11,7 @@
 - `policy`: minimum reaction and end-card space, speech-rate ceiling, narrator entry and project credit cap. Timing values are review defaults, not universal laws of comedy.
 - `generation`: an optional exact tool request, workspace and current credit quote. It is null in the supplied project.
 - `reviews`: explicit reviewer decisions and evidence, attached to hashes of the relevant inputs. The latest dated decision wins. Historical approvals cannot override newer feedback by being imported later.
-- `delivery`: exact candidate paths and hashes; final approval includes this evidence.
+- `delivery`: exact candidate paths and hashes; final approval includes this evidence. Each film's `inputHash` is the timing hash of the edit it was rendered from, written by `render`. Older files without it still open and keep their review history, but cannot be released until both films are rendered again.
 
 ## Hash scope
 
