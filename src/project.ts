@@ -27,7 +27,7 @@ export const projectSchema=z.object({
   version:z.literal(1),creative:creativeSchema.optional(),authorization:z.object({mode:z.literal('agent-directed-development'),instruction:z.string().min(10),at:z.iso.datetime(),grantedBy:z.literal('user')}).strict().optional(),id,name:z.string().min(1),status:z.enum(['development','in-review','approved','rejected']),
   brief:z.object({format:z.enum(['acted-comedy','caption-led']).optional(),business:z.string().min(1),product:z.string().min(1),audience:z.string().min(1),problem:z.string().min(1),promise:z.string().min(1),action:z.string().min(1),proof:z.array(z.object({claim:z.string(),source:https})),tone:z.string(),avoid:z.array(z.string())}).strict(),
   brand:z.object({fontFamily:z.string().optional(),fontAsset:id.optional(),sceneLogo:z.object({reels:z.object({x:z.number().nonnegative(),y:z.number().nonnegative(),width:z.number().positive()}).strict(),feed:z.object({x:z.number().nonnegative(),y:z.number().nonnegative(),width:z.number().positive()}).strict()}).strict().optional(),name:z.string(),headline:z.string(),background:z.string().regex(/^#[a-f\d]{6}$/i),accent:z.string().regex(/^#[a-f\d]{6}$/i),ink:z.string().regex(/^#[a-f\d]{6}$/i),logo:local.optional(),cta:z.string(),destination:z.string()}).strict(),
-  script:z.object({format:z.enum(['dialogue','caption-led']).optional(),displayCopy:z.array(z.object({text:z.string().min(1),start:z.number().nonnegative(),end:z.number().positive()}).strict()).optional(),premise:z.string(),whyFunny:z.string(),lines:z.array(z.object({speaker:z.string(),text:z.string().min(1),performance:z.string(),start:z.number().nonnegative(),end:z.number().positive(),estimated:z.literal(true).optional()}).strict()),captions:z.array(z.object({kind:z.enum(['dialogue','narration','display']),text:z.string().min(1),start:z.number().nonnegative(),end:z.number().positive()}).strict()),closingCopy:z.string(),closingDelivery:z.string(),pronunciation:z.record(z.string(),z.string())}).strict(),
+  script:z.object({format:z.enum(['dialogue','caption-led']).optional(),displayCopy:z.array(z.object({text:z.string().min(1),start:z.number().nonnegative(),end:z.number().positive()}).strict()).optional(),premise:z.string(),whyFunny:z.string(),lines:z.array(z.object({speaker:z.string(),text:z.string().min(1),performance:z.string(),start:z.number().nonnegative(),end:z.number().positive(),estimated:z.literal(true).optional()}).strict()),captions:z.array(z.object({kind:z.enum(['dialogue','narration','display']),text:z.string().min(1),start:z.number().nonnegative(),end:z.number().positive(),estimated:z.literal(true).optional()}).strict()),closingCopy:z.string(),closingDelivery:z.string(),pronunciation:z.record(z.string(),z.string())}).strict(),
   voice:z.object({requireExactSelectedVoice:z.boolean().optional(),referenceName:z.string(),referenceUrl:https.optional(),voiceId:z.string(),direction:z.string(),auditions:z.array(z.object({id,name:z.string(),voiceId:z.string().optional(),url:https,script:z.string(),selected:z.boolean()})),recordingProvenance:z.object({method:z.enum(recordingMethods),recordingSHA256:hash.optional(),referenceVoiceId:z.string().optional(),referenceSHA256:hash.optional(),model:z.string().optional(),reportUrl:https.optional()}).strict().optional(),recordingAsset:id.optional(),recordingUrl:https.optional(),recordingDuration:z.number().positive().optional(),recordingScriptHash:hash.optional()}).strict(),
   assets:z.array(z.object({id,path:local,sha256:hash,kind:z.enum(['video','audio','image','font']),scriptHash:hash.optional(),sourceUrl:https.optional()}).strict()),
   timeline:z.array(z.object({id,label:z.string(),role:z.enum(['setup','process','result','reaction','brand']).optional(),kind:z.enum(['video','still','card']),assetId:id.optional(),sourceStart:z.number().nonnegative().default(0),duration:z.number().positive(),audioUntil:z.number().nonnegative().default(0),spoken:z.boolean().default(false),speed:z.number().min(.5).max(2).default(1),framing:z.object({reels:z.object({x:z.number().nonnegative(),y:z.number().nonnegative(),width:z.number().positive(),height:z.number().positive()}).strict().optional(),feed:z.object({x:z.number().nonnegative(),y:z.number().nonnegative(),width:z.number().positive(),height:z.number().positive()}).strict().optional()}).strict().optional(),purpose:z.string(),voicePlaceholder:z.boolean().default(false)}).strict()).min(1),
@@ -94,6 +94,7 @@ export async function sortReceipt(p:Project,received:Review[]):Promise<{added:Re
 }
 export function timelineDuration(p:Project):number{return p.timeline.reduce((sum,s)=>sum+s.duration,0);}
 export function words(text:string):number{return text.trim().split(/\s+/).filter(Boolean).length;}
+const plain=(text:string)=>text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 export type Finding={code:string;level:'block'|'note';message:string};
 export async function audit(p:Project):Promise<Finding[]>{
   const findings:Finding[]=[];
@@ -115,15 +116,17 @@ export async function audit(p:Project):Promise<Finding[]>{
       else findings.push({code:'rushed-line',level:'block',message:line.speaker+' is planned at '+Math.round(wpm)+' words/minute. Re-perform or extend the shot; do not speed up dialogue.'});
     }
   }
-  // A note here, because a blocker would also lock paid requests. candidateCoverage blocks the finished advert.
+  // Notes here, because a blocker would also lock paid requests. candidateCoverage blocks the finished advert.
+  findings.push(...captionFindings(p,'note'));
+  const guessed=p.script.captions.filter(c=>c.kind==='narration'&&c.estimated);
+  if(guessed.length)findings.push({code:'narration-estimated',level:'note',message:'Estimated timing. Check these narrator captions against the recording: '+quoted(guessed)});
   if(p.timeline.some(s=>s.spoken)&&!findings.some(f=>f.code==='line-room'))findings.push(...plannedSilence(p,'note'));
   const lastLine=Math.max(p.script.lines.reduce((end,line)=>Math.max(end,line.end),0),...(p.script.displayCopy??[]).map(c=>c.end));
   if(p.policy.voiceStart-lastLine<p.policy.minReactionSeconds)findings.push({code:'reaction',level:'block',message:'The narration crowds the final character reaction.'});
   if(!p.voice.recordingAsset||!p.voice.recordingDuration||!p.voice.recordingScriptHash)findings.push({code:'voice-missing',level:'block',message:'No business-specific voice recording has been auditioned. A reference voice is not an approved recording.'});
   else{
     if(words(p.script.closingCopy)/p.voice.recordingDuration*60>p.policy.maxNarrationWpm)findings.push({code:'narration-rushed',level:'block',message:'The recorded narration exceeds this project’s chosen pace. Re-perform it or rewrite the copy; do not slow it artificially.'});
-    const normalize=(s:string)=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-    if(normalize(p.script.captions.filter(c=>c.kind==='narration').map(c=>c.text).join(' '))!==normalize(p.script.closingCopy))findings.push({code:'narration-captions',level:'block',message:'Time the narration captions to the actual recording before production.'});
+    if(plain(p.script.captions.filter(c=>c.kind==='narration').map(c=>c.text).join(' '))!==plain(p.script.closingCopy))findings.push({code:'narration-captions',level:'block',message:'Time the narration captions to the actual recording before production.'});
     if(p.voice.recordingScriptHash!==await digest(p.script.closingCopy))findings.push({code:'voice-script',level:'block',message:'The voice recording belongs to an earlier closing script.'});
     if(p.policy.voiceStart+p.voice.recordingDuration>timelineDuration(p)-.6)findings.push({code:'voice-fit',level:'block',message:'The recorded voice does not fit with a natural tail. Extend the edit; do not squeeze the recording.'});
   }
@@ -218,8 +221,50 @@ function plannedSilence(p:Project,level:Finding['level']):Finding[]{
  const lines=silentLines(p);
  return lines?[{code:'line-silent',level,message:'Part of the conversation would be silent in the finished advert: '+lines+'. Extend the spoken shot’s sound (audioUntil) in the project file, or correct the line times.'}]:[];
 }
+type Caption=Project['script']['captions'][number];
+const loose=.5; // Caption times are set by eye, so they may be this many seconds early or late.
+const hold=1; // A caption may stay up this long after its line, so it can be read.
+const quoted=(list:Array<{text:string}>)=>list.map(x=>'“'+x.text+'”').join(', ');
+const seconds=(from:number,to:number)=>from.toFixed(2)+' to '+to.toFixed(2)+' seconds';
+function dialogueCaptions(p:Project,level:Finding['level']):Finding[]{
+ const spoken=<T extends {text:string;start:number}>(list:T[])=>[...list].sort((a,b)=>a.start-b.start).flatMap(from=>plain(from.text).split(' ').filter(Boolean).map(word=>({word,from})));
+ const said=spoken(p.script.format==='caption-led'?[]:p.script.lines),shown=spoken(p.script.captions.filter(c=>c.kind==='dialogue'));
+ const mismatch=(message:string):Finding[]=>[{code:'caption-words',level,message}];
+ if(said.length&&!shown.length)return mismatch('The conversation has no captions, so it is lost on anyone watching without sound.');
+ const wrong=said.find((s,i)=>s.word!==shown[i]?.word)?.from;
+ if(wrong)return mismatch('The captions do not match the script from “'+wrong.text+'” at '+wrong.start.toFixed(2)+' seconds. Correct their words or order in the project file.');
+ if(shown.length>said.length)return mismatch('No character says all of the caption “'+shown[said.length]!.from.text+'”. Correct or remove it in the project file.');
+ const pairs=said.map((s,i)=>({line:s.from,cue:shown[i]!.from}));
+ const away=new Set(pairs.filter(({line,cue},i)=>{
+  const before=pairs[i-1],after=pairs[i+1];
+  return before?.cue!==cue&&(cue.start<line.start-loose||cue.start>line.end)
+   ||before?.line!==line&&cue.start>line.start+loose
+   ||after?.cue!==cue&&cue.end>line.end+hold
+   ||after?.line!==line&&cue.end<line.end-loose;
+ }).map(x=>x.line));
+ return away.size?[{code:'caption-timing',level,message:'Captions are out of time with these lines: '+[...away].map(l=>quoted([l])+' ('+seconds(l.start,l.end)+')').join(', ')+'. Correct the caption times in the project file.'}]:[];
+}
+function narratorOutOfTime(p:Project):Caption[]{
+ if(!p.voice.recordingAsset||!p.voice.recordingDuration)return [];
+ const from=p.policy.voiceStart,to=from+p.voice.recordingDuration;
+ return p.script.captions.filter(c=>c.kind==='narration').filter((c,i,all)=>c.start<from-loose||c.start>=to||c.end>to+loose||c.start<(all[i-1]?.start??0));
+}
+function captionFindings(p:Project,level:Finding['level']):Finding[]{
+ const late=narratorOutOfTime(p),from=p.policy.voiceStart;
+ return [...dialogueCaptions(p,level),...(late.length?[{code:'narration-timing',level,message:'Narrator captions are out of time with the recording, which plays from '+seconds(from,from+p.voice.recordingDuration!)+': '+quoted(late)+'. Use attach-voice again with the same file to refit them, or correct their times in the project file.'}]:[])];
+}
+// Spreads the narrator captions over the recording in proportion to their old times. Times already
+// checked against this same recording are kept. Returns how many were moved.
+export function fitNarratorCaptions(p:Project,sameRecording:boolean):number{
+ const cues=p.script.captions.filter(c=>c.kind==='narration');
+ if(!cues.length||sameRecording&&!narratorOutOfTime(p).length)return 0;
+ const first=Math.min(...cues.map(c=>c.start)),scale=p.voice.recordingDuration!/(Math.max(...cues.map(c=>c.end))-first);
+ const move=(t:number)=>Math.round((p.policy.voiceStart+(t-first)*scale)*100)/100;
+ for(const c of cues)Object.assign(c,{start:move(c.start),end:move(c.end),estimated:true});
+ return cues.length;
+}
 export function candidateCoverage(p:Project):Finding[]{
- const findings:Finding[]=[...exactVoiceIdentityFindings(p),...plannedSilence(p,'block')];
+ const findings:Finding[]=[...exactVoiceIdentityFindings(p),...plannedSilence(p,'block'),...captionFindings(p,'block')];
  if(!p.creative)return findings;
  if(p.script.format!=='caption-led'&&!p.timeline.some(s=>s.role==='setup'&&s.spoken&&s.audioUntil>0&&s.kind==='video'&&p.assets.some(a=>a.id===s.assetId&&a.kind==='video')))findings.push({code:'candidate-dialogue',level:'block',message:'The character scene needs its actual spoken video. A photograph cannot masquerade as the dialogue performance.'});
  for(const role of ['process','result'] as const){

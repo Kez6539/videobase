@@ -2,7 +2,7 @@ import {creativeAudit,promptPack} from './creative.ts';
 import path from 'node:path';
 import {readFile,writeFile,mkdir,copyFile} from 'node:fs/promises';
 import {parseArgs,promisify} from 'node:util';
-import {projectSchema,reviewSchema,https,recordingIdentity,recordingMethods,stageHash,reviewStatus,sortReceipt,stages,audit,generationBlockers,timelineDuration,filmProblems,type Stage} from './project.ts';
+import {projectSchema,reviewSchema,https,recordingIdentity,fitNarratorCaptions,recordingMethods,stageHash,reviewStatus,sortReceipt,stages,audit,generationBlockers,timelineDuration,filmProblems,type Stage} from './project.ts';
 import {loadProject,saveJson,fileDigest,verifyAssets} from './io.ts';
 import {reserveRequest,recordTask} from './spend.ts';
 import {digest} from './project.ts';
@@ -55,7 +55,9 @@ async function main():Promise<void>{
     const held=p.assets.find(a=>a.id===p.voice.recordingAsset)?.sha256===sha256?p.voice.recordingProvenance:undefined;
     const recordingProvenance=method?{...(held?.method===method&&(held.referenceVoiceId??voiceId)===voiceId?held:{}),method,referenceVoiceId:voiceId,reportUrl:record,recordingSHA256:sha256}:held;
     const next=projectSchema.parse({...p,assets:[...p.assets.filter(a=>a.id!=='brand-voice'),{id:'brand-voice',path:relative,sha256,kind:'audio'}],voice:{...p.voice,recordingProvenance,recordingAsset:'brand-voice',recordingUrl:url,recordingDuration:duration,recordingScriptHash:await digest(p.script.closingCopy)}});
-    await mkdir(path.dirname(relative),{recursive:true});await copyFile(source,relative);await saveJson(file,next);const {label,text}=recordingIdentity(next);console.log(`Recording attached and timed.\n${label}. ${text}\nIt still needs a listening review.`);return;
+    const sameRecording=p.voice.recordingDuration!==undefined&&p.assets.find(a=>a.id===p.voice.recordingAsset)?.sha256===sha256;
+    const moved=fitNarratorCaptions(next,sameRecording),scriptApproved=moved>0&&await reviewStatus(p,'script')==='approved';
+    await mkdir(path.dirname(relative),{recursive:true});await copyFile(source,relative);await saveJson(file,next);const {label,text}=recordingIdentity(next);console.log(`Recording attached and timed.\n${label}. ${text}\n${moved?`Moved ${moved} narrator caption${moved===1?'':'s'} to fit its ${duration.toFixed(1)} seconds. The times are estimated, so check them against the recording.${scriptApproved?' The script needs approving again, because its captions changed.':''}\n`:''}It still needs a listening review.`);return;
   }
   if(command==='verify-assets'){console.log(await verifyAssets(process.cwd(),p));return;}
   if(command==='render'){const profile=args[0]??'reels';const mode=args[1]??'draft';if(!['reels','feed'].includes(profile)||!['draft','candidate'].includes(mode))throw Error('Use reels|feed and draft|candidate');const {render}=await import('./render.ts');const result=await render(process.cwd(),p,profile as 'reels'|'feed',mode as 'draft'|'candidate');
