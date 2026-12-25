@@ -5,7 +5,7 @@ import {promisify} from 'node:util';
 import {fitLines} from './dialogue.ts';
 import {fileDigest} from './io.ts';
 import {dialogueHash,isPlaceholder,projectSchema,type Project} from './project.ts';
-import {plannedLength,planShots,setTimeline} from './shots.ts';
+import {isPlanned,plannedLength,planShots,setTimeline} from './shots.ts';
 import {measureSound} from './sound.ts';
 
 // The length of the moving picture. A still or a sound file with cover art has none.
@@ -23,13 +23,13 @@ export async function attachShot(root:string,p:Project,shotId:string,source:stri
  if(renders&&file.startsWith(renders+path.sep))throw Error('That file was rendered from an advert, so it is not footage. Use the filmed clip.');
  const ext=path.extname(file).toLowerCase(),seconds=['.mp4','.mov','.m4v','.webm','.mkv'].includes(ext)?Math.floor(await pictureSeconds(file)*100)/100:0;
  if(seconds<1)throw Error('Use a filmed clip of at least one second: mp4, mov, m4v, webm or mkv. A photograph or sound file is not footage.');
- const spoken=shot.spoken||shot.role==='setup'&&p.script.format!=='caption-led';
+ const spoken=shot.spoken||shot.role==='setup'&&(isPlanned(p)||p.script.format!=='caption-led');
  if(spoken&&!p.script.lines.length)throw Error('Write the character lines before adding the scene, so it can be recorded against them.');
  if(spoken&&!(await measureSound(file)).seconds)throw Error('This take has no sound, so nobody would be heard speaking. Use the take with its sound.');
  const bytes=await readFile(file),sha256=fileDigest(bytes),scriptHash=spoken?await dialogueHash(p):undefined;
  if(spoken&&!sameWords&&p.assets.some(a=>a.sha256===sha256&&a.scriptHash&&a.scriptHash!==scriptHash))throw Error('This take was filmed for earlier lines, and they have changed since. Film the scene again, or change the lines back. If the take does say the lines as they are now, add --same-words.');
  const assetId='shot-'+shotId,held=p.assets.find(a=>a.id===shot.assetId),same=shot.kind==='video'&&held?.sha256===sha256;
- const relative=`.videobase/assets/${p.id}/${shotId}-${sha256.slice(0,16)}${ext}`;
+ const relative=same?held.path:`.videobase/assets/${p.id}/${shotId}-${sha256.slice(0,16)}${ext}`;
  const next=structuredClone(p),said:string[]=[];
  // The same file again keeps the trims and crops already set for it.
  if(!same){
@@ -43,7 +43,7 @@ export async function attachShot(root:string,p:Project,shotId:string,source:stri
   planShots(next);
  }else if(spoken)next.assets=next.assets.map(a=>a.id===held!.id?{...a,scriptHash}:a);
  const project=projectSchema.parse(JSON.parse(JSON.stringify(next))); // A saved project must open again.
- if(!same){await mkdir(path.join(root,path.dirname(relative)),{recursive:true});await writeFile(path.join(root,relative),bytes);}
+ await mkdir(path.join(root,path.dirname(relative)),{recursive:true});await writeFile(path.join(root,relative),bytes);
  const placed=project.timeline.find(s=>s.id===shotId)!,left=project.timeline.filter(isPlaceholder);
  return {project,said:[
   `${shot.label}: ${path.basename(source)} is ${seconds.toFixed(2)} seconds long and the film uses ${placed.duration.toFixed(2)}.`+(spoken?'':' Its own sound is off.'),

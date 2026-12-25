@@ -88,6 +88,12 @@ describe('adding footage from the command line',{concurrency:3,skip:canRender?fa
   }
   assert.deepEqual(await read(),before);
  }));
+ test('a scene waits for its lines, and adding the same clip again restores a lost copy',using(broker(),async({root,clip,add,read})=>{
+  const file=path.join(root,'project.json'),p=await read(),unwritten=structuredClone(p);saveConcept(unwritten,'idea-1',idea,[]);planShots(unwritten);await saveJson(file,unwritten);
+  const early=await add('scene',clip('scene.mp4'));assert.equal(early.code,1,'a scene with no lines was accepted');assert.match(early.stderr,/Write the character lines/);
+  await saveJson(file,p);await add('process',clip('process.mp4'));const stored=path.join(root,(await read()).assets[0]!.path);await rm(stored);
+  assert.equal((await add('process',clip('process.mp4'))).code,0);assert.deepEqual(await readFile(stored),await readFile(clip('process.mp4')));
+ }));
  test('a take of earlier lines is refused until a new take is added',using(broker(),async({root,clip,add,read})=>{
   for(const id of ['scene','process','result'])await add(id,clip(id+'.mp4'));
   const p=await read(),file=path.join(root,'project.json');saveConcept(p,'idea-1',idea,[rows[0]!,{speaker:'Bob',text:'That one still rings.'}]);planShots(p);await saveJson(file,p);
