@@ -33,15 +33,22 @@ let tab='creative';let notice='';
 let missing='';
 const held=holdWords({getItem:k=>sessionStorage.getItem(k),setItem:(k,v)=>sessionStorage.setItem(k,v)});
 const heardRanges=new Map<string,PlaybackRange[]>();
+let shown=new AbortController();
 let recording=false;
 function evidenceKey(project:Project,label:string):string{
   const asset=project.assets.find(a=>a.id===project.voice.recordingAsset);
-  const identity=label==='Business-specific voice recording'?[project.voice.recordingUrl,asset?.sha256,project.voice.recordingScriptHash].join('|'):label==='Pacing study'?project.preview.animaticInputHash:label.startsWith('Final candidate: ')?project.preview.candidates?.find(c=>label.endsWith(c.profile))?.sha256:label;
+  const identity=label==='Business-specific voice recording'?[project.voice.recordingUrl,asset?.sha256,project.voice.recordingScriptHash].join('|'):label==='Pacing study'?[project.preview.animaticUrl,project.preview.animaticInputHash].join('|'):label.startsWith('Final candidate: ')?project.preview.candidates?.find(c=>label.endsWith(c.profile))?.sha256:label;
   return [project.id,label,identity].join('|');
 }
 const heard=(project:Project)=>(label:string)=>playedSeconds(heardRanges.get(evidenceKey(project,label))??[]);
 // The players a decision on each stage depends on. Nothing else played belongs in its record.
 function stagePlayers(p:Project,stage:Stage):string[]{return stage==='voice'?['Business-specific voice recording']:stage==='animatic'?['Pacing study']:stage==='final'?(p.preview.candidates??[]).map(c=>'Final candidate: '+c.profile):[];}
+// A film can be watched after its edit has moved on. The record must not credit that to the current edit.
+function isCurrentEdit(p:Project,label:string,edit:string):boolean{
+  if(label==='Pacing study')return p.preview.animaticInputHash===edit;
+  const film=p.preview.candidates?.find(c=>label==='Final candidate: '+c.profile);
+  return !film||!!p.delivery?.artifacts.some(a=>a.profile===film.profile&&a.sha256===film.sha256&&a.inputHash===edit);
+}
 const e=(s:unknown)=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 function download(name:string,value:unknown):void{const blob=new Blob([typeof value==='string'?value:JSON.stringify(value,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
 function media(url:string,label:string,poster?:string):string{return `<video controls playsinline preload="metadata" data-evidence="${e(label)}" ${poster?`poster="${e(poster)}"`:''} src="${e(url)}" aria-label="${e(label)}"></video>`;}
@@ -198,7 +205,7 @@ function bind():void{
   document.getElementById('saveVoice')?.addEventListener('click',()=>{current.script.closingCopy=(document.getElementById('closingCopy') as HTMLTextAreaElement).value;current.script.closingDelivery=(document.getElementById('closingDelivery') as HTMLTextAreaElement).value;current.voice.direction=(document.getElementById('voiceDirection') as HTMLTextAreaElement).value;saveNotice('Direction saved. Earlier reviews are checked against the changed inputs.',document.getElementById('saveVoice')!);});
   document.querySelectorAll<HTMLButtonElement>('[data-voice]').forEach(b=>b.onclick=()=>{const a=current.voice.auditions.find(v=>v.id===b.dataset['voice'])!;current.voice.auditions.forEach(v=>v.selected=v.id===a.id);current.voice.referenceName=a.name;current.voice.referenceUrl=a.url;current.voice.voiceId=a.voiceId??'';saveNotice('Reference selected. This does not approve a new voice recording.');});
   document.querySelectorAll<HTMLButtonElement>('[data-seek]').forEach(b=>b.onclick=()=>{const v=document.querySelector<HTMLVideoElement>('.study-player video');if(v){v.currentTime=Number(b.dataset['seek']);void v.play().catch(()=>{notice='Use the video play button to start playback.';});}});
-  const all=[...document.querySelectorAll<HTMLMediaElement>('video,audio')];for(const m of all){const playbackKey=evidenceKey(current,m.dataset['evidence']??'Media');m.addEventListener('play',()=>{all.filter(x=>x!==m).forEach(x=>x.pause());});watchPlayback(m,(start,end,elapsed)=>heardRanges.set(playbackKey,recordPlayback(heardRanges.get(playbackKey)??[],start,end,m.duration,elapsed)));m.addEventListener('pause',()=>{if(m.isConnected&&tab==='review')refreshNeeds();});m.closest('details')?.addEventListener('toggle',()=>{if(!m.checkVisibility())m.pause();});m.addEventListener('error',()=>{m.insertAdjacentHTML('afterend','<p class="media-error">This preview is unavailable. Do not approve it without watching or listening.</p>');});}
+  shown.abort();shown=new AbortController();const all=[...document.querySelectorAll<HTMLMediaElement>('video,audio')];for(const m of all){const playbackKey=evidenceKey(current,m.dataset['evidence']??'Media');m.addEventListener('play',()=>{all.filter(x=>x!==m).forEach(x=>x.pause());});watchPlayback(m,shown.signal,(start,end,elapsed)=>heardRanges.set(playbackKey,recordPlayback(heardRanges.get(playbackKey)??[],start,end,m.duration,elapsed)));m.addEventListener('pause',()=>{if(m.isConnected&&tab==='review')refreshNeeds();});m.closest('details')?.addEventListener('toggle',()=>{if(!m.checkVisibility())m.pause();});m.addEventListener('error',()=>{m.insertAdjacentHTML('afterend','<p class="media-error">This preview is unavailable. Do not approve it without watching or listening.</p>');});}
   const form=document.getElementById('reviewForm');
   form?.addEventListener('submit',ev=>{ev.preventDefault();void recordReview();});
   for(const id of ['reviewStage','reviewDecision'])document.getElementById(id)?.addEventListener('change',refreshNeeds);
@@ -229,7 +236,8 @@ async function recordReview():Promise<void>{
     if(!reviewer&&!note&&document.querySelector('#reviewReason.saved:not([hidden])'))return;
     const refused=[reviewTextRefusal(reviewer,note),decision==='approved'?await approvalRefusal(project,stage,heard(project)):undefined].filter(Boolean).join(' ');
     if(refused){document.getElementById('reviewNeeds')!.hidden=true;answer('reviewReason',refused);return;}
-    const evidence=[`Reviewed ${stage} on the VideoBase workbench`,...stagePlayers(project,stage).map(label=>({label,seconds:heard(project)(label)})).filter(x=>x.seconds>0).map(x=>`${x.label}: ${x.seconds.toFixed(1)} seconds played`)];
+    const edit=await stageHash(project,'animatic');
+    const evidence=[`Reviewed ${stage} on the VideoBase workbench`,...stagePlayers(project,stage).map(label=>({label,seconds:heard(project)(label)})).filter(x=>x.seconds>0).map(x=>`${x.label}: ${x.seconds.toFixed(1)} seconds played${isCurrentEdit(project,x.label,edit)?'':', not confirmed as the current edit'}`)];
     project.reviews.push({stage,inputHash:await stageHash(project,stage),decision,reviewer,at:new Date().toISOString(),note,evidence});
     savePressed(form);
     await saveBeside('reviewReason','Decision saved in this browser. Download the review receipt to keep it with the project.','Your decision is in the history below.');

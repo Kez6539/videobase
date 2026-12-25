@@ -11,13 +11,13 @@ export function recordPlayback(ranges:PlaybackRange[],start:number,end:number,du
 }
 export function playedSeconds(ranges:PlaybackRange[]):number{return ranges.reduce((n,r)=>n+r.end-r.start,0);}
 // Reports each stretch played at normal speed, with the sound on, on a visible page. Any interruption starts the measuring again.
-export function watchPlayback(m:HTMLMediaElement,played:(start:number,end:number,elapsed:number)=>void):void{
+// The signal ends with the page, so a player no longer shown can be cleared from memory.
+export function watchPlayback(m:HTMLMediaElement,signal:AbortSignal,played:(start:number,end:number,elapsed:number)=>void):void{
  let from:number|undefined,at=0;
  const counts=()=>!m.seeking&&!m.muted&&m.volume>0&&m.playbackRate===1&&document.visibilityState==='visible';
  const restart=()=>{from=counts()&&!m.paused?m.currentTime:undefined;at=performance.now();};
  const measure=()=>{if(from!==undefined&&counts())played(from,m.currentTime,(performance.now()-at)/1000);restart();};
  for(const type of ['timeupdate','pause'])m.addEventListener(type,measure);
  for(const type of ['play','seeking','seeked','volumechange','ratechange'])m.addEventListener(type,restart);
- const page=()=>{if(m.isConnected)restart();else document.removeEventListener('visibilitychange',page);};
- document.addEventListener('visibilitychange',page);
+ document.addEventListener('visibilitychange',restart,{signal});
 }

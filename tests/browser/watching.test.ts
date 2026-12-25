@@ -24,7 +24,7 @@ async function advert(name:string):Promise<Project>{
 }
 before(async()=>{
   dir=await mkdtemp(path.join(tmpdir(),'videobase-watching-'));const file=path.join(dir,'clip.webm');
-  await promisify(execFile)('ffmpeg',['-v','error','-f','lavfi','-i',`testsrc=s=180x320:r=25:d=${length}`,'-f','lavfi','-i',`sine=300:d=${length}`,'-c:v','libvpx','-g','5','-c:a','libopus',file]);
+  await promisify(execFile)('ffmpeg',['-v','error','-f','lavfi','-i',`testsrc=s=180x320:r=25:d=${length}`,'-f','lavfi','-i',`sine=300:d=${length}`,'-c:v','libvpx','-deadline','realtime','-cpu-used','8','-g','5','-c:a','libopus',file]);
   clip=await readFile(file);first=await advert('bakery');second=await advert('florist');
 });
 after(()=>rm(dir,{recursive:true,force:true}));
@@ -35,12 +35,13 @@ async function start(width=1440):Promise<Page>{
     const range=/bytes=(\d+)-(\d*)/.exec(r.request().headers()['range']??'bytes=0-')!,from=Number(range[1]),to=range[2]?Number(range[2]):clip.length-1;
     return r.fulfill({status:206,contentType:'video/webm',headers:{'accept-ranges':'bytes','content-range':`bytes ${from}-${to}/${clip.length}`},body:clip.subarray(from,to+1)});
   });
-  for(const p of [first,second]){
-    const chooser=page.waitForEvent('filechooser');await page.click('#importProject');
-    await (await chooser).setFiles({name:'advert.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});await at(page,p.id,'creative');
-  }
+  for(const p of [first,second]){await load(page,p);await at(page,p.id,'creative');}
   await pick(page,first.id,'creative');await go(page,first.id,'edit');await ready(page,player);
   return page;
+}
+async function load(page:Page,project:Project):Promise<void>{
+  const chooser=page.waitForEvent('filechooser');await page.click('#importProject');
+  await (await chooser).setFiles({name:'advert.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
 }
 const ready=(page:Page,media:string)=>page.waitForFunction(s=>(document.querySelector(s) as HTMLMediaElement|null)?.readyState===4,media);
 // Runs in the page, so the waits are the player's own time and not the test's.
@@ -96,5 +97,33 @@ for(const width of [1440,390])test(`a film watched through is approved, and a re
   assert.equal(saved.projectId,second.id);assert.equal(saved.reviews.length,2);assert.ok(Math.abs(seconds(saved.reviews[0]!)-watched)<.4);
   for(const secret of [first.id,first.name,'bakery','https://',first.preview.animaticInputHash!,'a'.repeat(64)])assert.ok(!text.includes(secret),`the receipt names ${secret}`);
   assert.equal(seconds(saved.reviews[1]!),0);
+  await page.context().close();
+});
+
+test('watching an earlier edit is not credited to the current one',async()=>{
+  const page=await start();await press(page,player,'await m.play();await wait(2000)');
+  assert.doesNotMatch((await decide(page,first,'animatic')).evidence[1]!,/not confirmed/);
+  await go(page,first.id,'edit');await page.click('.brief-editor summary');await page.fill('#closeDuration','9.9');await page.click('#saveStory');await page.waitForSelector('#storyReason.saved');
+  assert.match((await decide(page,first,'animatic')).evidence[1]!,/^Pacing study: [\d.]+ seconds played, not confirmed as the current edit$/);
+  const reels='video[data-evidence="Final candidate: reels"]';await ready(page,reels);await press(page,reels,'await m.play();await wait(1000)');
+  assert.match((await decide(page,first,'final')).evidence[1]!,/not confirmed as the current edit$/);
+  await page.context().close();
+});
+
+test('watching one study is not credited to another file put in its place',async()=>{
+  const page=await start();await press(page,player,'await m.play();await wait(2000)');
+  const replaced=structuredClone(first);replaced.preview.animaticUrl='https://media.example/replacement.webm';
+  await load(page,replaced);await page.click('#importReplace');await page.waitForSelector(`${player}[src*=replacement]`);
+  assert.equal((await decide(page,first,'animatic')).evidence.length,1);
+  await page.context().close();
+});
+
+test('players from screens already left are cleared from memory',async()=>{
+  const page=await start(),cdp=await page.context().newCDPSession(page);
+  for(let i=0;i<8;i++){await go(page,first.id,'review');await go(page,first.id,'edit');}
+  await cdp.send('HeapProfiler.collectGarbage');
+  const {result}=await cdp.send('Runtime.evaluate',{expression:'HTMLMediaElement.prototype'}),{objects}=await cdp.send('Runtime.queryObjects',{prototypeObjectId:result.objectId!});
+  const held=await cdp.send('Runtime.callFunctionOn',{objectId:objects.objectId!,functionDeclaration:'function(){return this.length}',returnByValue:true});
+  assert.ok(held.result.value<10,`${held.result.value} players are still held`);
   await page.context().close();
 });
