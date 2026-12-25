@@ -4,10 +4,10 @@
 
 - `brief`: audience, problem, supported promise, action, tone and public sources.
 - `brand`: business-specific headline, authentic logo path, colours, one action and destination.
-- `script`: character lines with performance and real timings, closing copy, delivery and pronunciation. A line with `estimated: true` was added, changed or moved in the workbench. Set its real start, end and caption from the take, then remove the marker here and in the selected concept.
+- `script`: character lines with performance and real timings, closing copy, delivery and pronunciation. A line with `estimated: true` was added, changed or moved in the workbench. Set its real start, end and caption from the take, then remove the marker here and in the selected concept. A narrator caption with `estimated: true` was moved by `attach-voice`. Check its times against the recording, then remove the marker.
 - `voice`: casting references and the separately imported actual business recording. The recording carries its script hash.
 - `assets`: local relative paths and SHA-256 hashes. Signed URLs and credentials do not belong in public manifests.
-- `timeline`: independent beats, source trims, native speech region and intentional narrator space. `audioUntil` is relative to the start of that beat. Spoken beats must keep speed 1. Before a candidate is made, every line in `script.lines` must fall where a spoken video beat has sound, both in the plan and in the file. A line may run across two spoken beats. Caption times are not used, so a caption can stay up after the last word.
+- `timeline`: independent beats, source trims, native speech region and intentional narrator space. `audioUntil` is relative to the start of that beat. Spoken beats must keep speed 1. Before a candidate is made, every line in `script.lines` must fall where a spoken video beat has sound, both in the plan and in the file. A line may run across two spoken beats. Caption times are not used for this. They are checked separately, and a caption can stay up for 1 second after its line.
 - `policy`: minimum reaction and end-card space, speech-rate ceiling, narrator entry and project credit cap. Timing values are review defaults, not universal laws of comedy.
 - `generation`: an optional exact tool request, workspace and current credit quote. It is null in the supplied project.
 - `reviews`: explicit reviewer decisions and evidence, attached to hashes of the relevant inputs. The latest dated decision wins. Historical approvals cannot override newer feedback by being imported later.
