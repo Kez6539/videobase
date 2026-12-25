@@ -97,8 +97,9 @@ function recordingNote():string{
 }
 // The ideas page writes these words from the business, service and action. Changing them here as well would make the two disagree.
 function closingWords():string{return current.creative?`<div class="closing-words"><p>${e(current.script.closingCopy.trim()||'Not written yet.')}</p><button class="quiet" id="editClose">Change these words on Ideas &amp; service</button></div>`:'';}
+const pronunciation=()=>Object.keys(current.script.pronunciation).length?`<div class="pronunciation"><span>Pronunciation</span>${Object.entries(current.script.pronunciation).map(([word,sound])=>`<p><b>${e(word)}</b> ${e(sound)}</p>`).join('')}</div>`:'';
 const businessRecording=()=>current.voice.recordingUrl?`${recordingNote()}<audio controls src="${e(current.voice.recordingUrl)}" data-evidence="Business-specific voice recording" aria-label="Business recording"></audio>`:`<p class="pending-note">${current.voice.recordingAsset?'The recording file was replaced. Attach it again to add its preview, length and voice evidence.':'Business-specific recording: not recorded.'} Voice approval is unavailable.</p>`;
-function voice():string{return `<div class="section-heading"><div><h2>${stepName()}</h2><p>Listening costs nothing. A preview sets the tone only: the closing words still need their own recording, and someone to listen to it.</p></div></div><div class="voice-layout"><div><div class="voice-list">${current.voice.auditions.map(a=>`<article class="voice-card ${a.selected?'selected':''}"><div><h3>${e(a.name)}</h3>${a.selected?'<span class="tag">Selected reference</span>':''}</div><p>${e(a.script)}</p><audio controls preload="metadata" src="${e(a.url)}" data-evidence="Voice reference: ${e(a.name)}" aria-label="${e(a.name)} preview"></audio>${a.selected?reason('voiceChosen'):`<button class="outline" data-voice="${e(a.id)}">Use as voice reference</button>`}</article>`).join('')}</div></div><section class="editor-card"><h3>The closing words</h3>${closingWords()}<div data-form>${current.creative?'':field('Words to record','closingCopy',current.script.closingCopy,4)}${field('Delivery direction','closingDelivery',current.script.closingDelivery,4)}${field('Voice character','voiceDirection',current.voice.direction,4)}${Object.keys(current.script.pronunciation).length?`<div class="pronunciation"><span>Pronunciation</span>${Object.entries(current.script.pronunciation).map(([word,sound])=>`<p><b>${e(word)}</b> ${e(sound)}</p>`).join('')}</div>`:''}${current.voice.recordingUrl?'<h3>Business recording</h3>':''}${businessRecording()}${reason('voiceReason')}<button class="primary" id="saveVoice">Save the direction</button></div></section></div>`;}
+function voice():string{return `<div class="section-heading"><div><h2>${stepName()}</h2><p>Listening costs nothing. A preview sets the tone only: the closing words still need their own recording, and someone to listen to it.</p></div></div><div class="voice-layout"><div><div class="voice-list">${current.voice.auditions.map(a=>`<article class="voice-card ${a.selected?'selected':''}"><div><h3>${e(a.name)}</h3>${a.selected?'<span class="tag">Selected reference</span>':''}</div><p>${e(a.script)}</p><audio controls preload="metadata" src="${e(a.url)}" data-evidence="Voice reference: ${e(a.name)}" aria-label="${e(a.name)} preview"></audio>${a.selected?reason('voiceChosen'):`<button class="outline" data-voice="${e(a.id)}">Use as voice reference</button>`}</article>`).join('')}</div></div><section class="editor-card"><h3>The closing words</h3>${closingWords()}<div data-form>${current.creative?'':field('Words to record','closingCopy',current.script.closingCopy,4)}${field('Delivery direction','closingDelivery',current.script.closingDelivery,4)}${field('Voice character','voiceDirection',current.voice.direction,4)}${pronunciation()}${current.voice.recordingUrl?'<h3>Business recording</h3>':''}${businessRecording()}${reason('voiceReason')}<button class="primary" id="saveVoice">Save the direction</button></div></section></div>`;}
 function study(film:Film|undefined,edit:string):string{return film?player(film,edit)+(playing(film)?`<p class="pending-note">${current.voice.recordingAsset?'Draft with the imported voice. Review the actual delivery with the picture.':'A timing study, not a finished advert. Silence in the closing read is intentional.'}</p>`:''):'<div class="callout">No timing study has been rendered for this project.</div>';}
 async function edit():Promise<string>{const now=await stageHash(current,'animatic'),film=films(current,'animatic',now)[0],plays=!!film&&!!playing(film);let at=0;return `<div class="section-heading"><div><h2>${stepName()}</h2>${current.status==='rejected'&&rejectionReason(current)===current.preview.animaticNote.trim()?'':`<p>${e(current.preview.animaticNote)}</p>`}</div><span class="pill">${timelineDuration(current).toFixed(1)} sec</span></div><div class="edit-layout"><div class="study-player">${study(film,now)}</div><div class="timeline-editor"><div class="timeline">${current.timeline.map(shot=>{const start=at;at+=shot.duration;const press=plays?'button':'div';return `<${press} class="beat" ${press==='button'?`data-seek="${start}"`:''}><span class="beat-time">${start.toFixed(1)}–${at.toFixed(1)}</span><div><strong>${e(shot.label)}</strong><p>${e(shot.purpose)}</p>${isPlaceholder(shot)?'<span class="voice-marker">No footage yet.</span> ':''}${shot.voicePlaceholder?'<span class="voice-marker">Space reserved for the new voice</span>':''}</div><span class="duration">${shot.duration.toFixed(1)}s</span></${press}>`;}).join('')}</div><div class="metrics"><div><b>${current.policy.minEndcardSeconds}s</b><span>Minimum closing hold</span></div><div><b>${current.policy.voiceStart.toFixed(1)}s</b><span>Planned narrator entry</span></div></div>${scriptEditor()}<h3>${current.script.format==='caption-led'?'Visible opening copy':'What the characters say'}</h3>${current.script.format!=='caption-led'&&!current.script.lines.length?'<p class="small">No lines yet. Write them in an idea on Ideas &amp; service.</p>':''}${spokenLines(current)}</div></div>`;}
 const stageNames:Record<Stage,string>={brief:'Brief',script:'Script',voice:'Voice recording',animatic:'Pacing study',spend:'Spend',final:'Finished films'};
@@ -107,7 +108,7 @@ const stateNames={pending:'Not reviewed',approved:'Approved',changes:'Needs chan
 async function covers(on:Stage):Promise<string>{
   if(on==='brief')return briefWords(current);
   if(on==='script')return scriptWords(current);
-  if(on==='voice')return `<h4>The words it should say</h4><p>${e(current.script.closingCopy.trim()||'Not written yet.')}</p>${businessRecording()}`;
+  if(on==='voice')return `<h4>The words it should say</h4><p>${e(current.script.closingCopy.trim()||'Not written yet.')}</p>${pronunciation()}${businessRecording()}`;
   if(on==='spend')return spendWords(current);
   const now=await stageHash(current,'animatic'),shown=films(current,on,now);
   if(on==='animatic')return `<article class="film-card">${study(shown[0],now)}</article>`;
@@ -171,7 +172,8 @@ function follow():void{
   if(!find()&&loadDrafts(store).projects.some(p=>p.id===link.project)){drafts.save();notice=keptNote();}
   const found=find();
   if(found)open(found);else missing=link.project;
-  tab=link.step;stage=link.stage;
+  // Words not saved yet belong to the stage they were written about, whichever stage the address names.
+  tab=link.step;stage=held.get(link.project,'reviewStage')?undefined:link.stage;
   if(location.hash!==here())history.replaceState(null,'',here());
   void draw();
 }
@@ -180,7 +182,6 @@ async function draw():Promise<void>{
   const turn=++drawing;
   const arrived=location.hash===here();
   if(tab==='review'&&!missing&&!stage){
-    // Words not saved yet belong to the stage they were written about.
     const project=current,next=stages.find(s=>s===held.get(project.id,'reviewStage'))??await openingStage(project);
     if(turn!==drawing)return;
     stage??=next;
@@ -311,7 +312,7 @@ async function showNeeds():Promise<void>{
   const now=readReview();if(now.stage!==stage||now.decision!==decision)return;
   box.textContent=needs??'';box.hidden=!needs;
 }
-function refreshNeeds():void{const last=document.querySelector<HTMLElement>('.reason');if(last)last.hidden=true;void showNeeds();}
+function refreshNeeds():void{const last=document.getElementById('reviewReason');if(last)last.hidden=true;void showNeeds();}
 async function recordReview():Promise<void>{
   if(recording)return;
   recording=true;

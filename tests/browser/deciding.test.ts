@@ -47,7 +47,7 @@ describe('each stage is watched and decided on the review page',{skip:canRender?
   assert.match(await approve(page),/Decision saved/);assert.equal(await stage(page),'brief');
   await pickStage(page,'script');await expect(new RegExp(project.script.closingCopy.slice(0,20)),[]);assert.match(await approve(page),/Decision saved/);
 
-  await pickStage(page,'voice');await expect(/This is not a listening approval/,['Business-specific voice recording']);
+  await pickStage(page,'voice');await expect(/TEL-fuhd[^]*This is not a listening approval/,['Business-specific voice recording']);
   assert.match(await approve(page),/Listen to the business recording above first.*heard 0 of/);await picture(page,'deciding-voice',width);
   // Under a second long, so a stutter on a busy machine is enough to be refused. Play it again, as a person would.
   for(let i=0;i<5&&(!i||await page.isVisible('#reviewNeeds'));i++){await play(page,covers+' audio');await page.waitForTimeout(300);}
@@ -92,6 +92,24 @@ describe('each stage is watched and decided on the review page',{skip:canRender?
 
   await page.evaluate(()=>{location.hash=location.hash.replace(/review.*/,'review/nonsense');});await page.waitForFunction(()=>location.hash.endsWith('/review/script'));
   await page.goBack();await at(page,project.id,'review');await page.context().close();
+ });
+
+ for(const width of [1440,390])test(`the answer about one stage is never left on another (${width})`,async()=>{
+  const page=await start(width);await go(page,project.id,'review');assert.match(await approve(page),/Decision saved/);
+  await pickStage(page,'final');assert.ok(await page.isHidden('#reviewReason'),'the last stage\'s saved answer is still on show');
+  await page.click('#reviewForm .primary');await page.waitForSelector('#reviewReason:not([hidden]):not(.saved)');assert.match(await page.innerText('#reviewReason'),/Add your name/);
+  assert.match(await approve(page),/Choose the Reels film and the Feed film/);await page.selectOption('#reviewDecision','changes');
+  assert.ok(await page.isHidden('#reviewReason'),'a refused approval is still on show for a different decision');await page.context().close();
+ });
+
+ test('Back and a link to another stage keep unsaved words with the stage they were written about',async()=>{
+  const page=await start(390);await go(page,project.id,'review');assert.equal(await stage(page),'brief');
+  await go(page,project.id,'edit');await go(page,project.id,'review');await pickStage(page,'voice');
+  await page.selectOption('#reviewDecision','approved');await page.fill('#reviewNote','The read is right');
+  const together=async()=>{await at(page,project.id,'review');await page.waitForTimeout(500);assert.deepEqual([await stage(page),await page.getAttribute(covers,'data-stage'),page.url().split('/').at(-1),await page.inputValue('#reviewNote')],['voice','voice','voice','The read is right']);};
+  await page.goBack();await at(page,project.id,'edit');await page.goBack();await together();
+  await page.evaluate(()=>{location.hash=location.hash.replace(/review.*/,'review/script');});await together();
+  await page.context().close();
  });
 
  test('a recording that finished playing before it was chosen again still counts, and leaving a stage stops its player',async()=>{
