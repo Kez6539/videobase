@@ -96,6 +96,8 @@ export function timelineDuration(p:Project):number{return p.timeline.reduce((sum
 export function words(text:string):number{return text.trim().split(/\s+/).filter(Boolean).length;}
 // The words, without capitals or punctuation. “£20” and “50%” keep their signs, because they change the meaning.
 const plain=(text:string)=>text.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Sc}%]+/gu,' ').trim();
+export const isPlaceholder=(shot:Project['timeline'][number])=>shot.kind==='card'&&['setup','process','result'].includes(shot.role??'');
+export const narratorSays=(p:Project,copy:string)=>plain(p.script.captions.filter(c=>c.kind==='narration').map(c=>c.text).join(' '))===plain(copy);
 export type Finding={code:string;level:'block'|'note';message:string};
 export async function audit(p:Project):Promise<Finding[]>{
   const findings:Finding[]=[];
@@ -118,7 +120,7 @@ export async function audit(p:Project):Promise<Finding[]>{
     }
   }
   // Notes here, because a blocker would also lock paid requests. candidateCoverage blocks the finished advert.
-  findings.push(...captionFindings(p,'note'));
+  findings.push(...captionFindings(p,'note'),...await footageFindings(p,'note'));
   const guessed=p.script.captions.filter(c=>c.kind==='narration'&&c.estimated);
   if(guessed.length)findings.push({code:'narration-estimated',level:'note',message:'Estimated timing. Check these narrator captions against the recording: '+quoted(guessed)});
   if(p.timeline.some(s=>s.spoken)&&!findings.some(f=>f.code==='line-room'))findings.push(...plannedSilence(p,'note'));
@@ -127,7 +129,7 @@ export async function audit(p:Project):Promise<Finding[]>{
   if(!p.voice.recordingAsset||!p.voice.recordingDuration||!p.voice.recordingScriptHash)findings.push({code:'voice-missing',level:'block',message:'No business-specific voice recording has been auditioned. A reference voice is not an approved recording.'});
   else{
     if(words(p.script.closingCopy)/p.voice.recordingDuration*60>p.policy.maxNarrationWpm)findings.push({code:'narration-rushed',level:'block',message:'The recorded narration exceeds this project’s chosen pace. Re-perform it or rewrite the copy; do not slow it artificially.'});
-    if(plain(p.script.captions.filter(c=>c.kind==='narration').map(c=>c.text).join(' '))!==plain(p.script.closingCopy))findings.push({code:'narration-captions',level:'block',message:'Time the narration captions to the actual recording before production.'});
+    if(!narratorSays(p,p.script.closingCopy))findings.push({code:'narration-captions',level:'block',message:'Time the narration captions to the actual recording before production.'});
     if(p.voice.recordingScriptHash!==await digest(p.script.closingCopy))findings.push({code:'voice-script',level:'block',message:'The voice recording belongs to an earlier closing script.'});
     if(p.policy.voiceStart+p.voice.recordingDuration>timelineDuration(p)-.6)findings.push({code:'voice-fit',level:'block',message:'The recorded voice does not fit with a natural tail. Extend the edit; do not squeeze the recording.'});
   }
@@ -274,6 +276,15 @@ export function fitNarratorCaptions(p:Project,sameRecording:boolean):number{
  if(times.some((t,i)=>t.end-t.start<.2||t.start<(times[i-1]?.start??0)))times=spread(cues.map(c=>({start:letters,end:letters+=c.text.length})));
  cues.forEach((c,i)=>Object.assign(c,times[i],{estimated:true}));
  return cues.length;
+}
+// What a finished film still has to be given: a file for each placeholder, and a scene filmed for the lines as they are now.
+export async function footageFindings(p:Project,level:Finding['level']):Promise<Finding[]>{
+ const waiting=p.timeline.filter(isPlaceholder),hash=await dialogueHash(p);
+ const other=p.creative?p.timeline.filter(s=>s.spoken&&p.assets.find(a=>a.id===s.assetId)?.scriptHash!==hash):[];
+ return [
+  ...(waiting.length?[{code:'footage-missing',level,message:'No footage yet for: '+waiting.map(s=>s.label+' ('+s.id+')').join(', ')+'. A placeholder card is not footage. Add each clip with attach-shot.'}]:[]),
+  ...(other.length?[{code:'footage-script',level,message:'Not filmed for these exact character lines: '+other.map(s=>s.label+' ('+s.id+')').join(', ')+'. Film it again and add it with attach-shot, or change the lines back.'}]:[])
+ ];
 }
 export function candidateCoverage(p:Project):Finding[]{
  const findings:Finding[]=[...exactVoiceIdentityFindings(p),...plannedSilence(p,'block'),...captionFindings(p,'block')];

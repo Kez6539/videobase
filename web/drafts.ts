@@ -1,5 +1,6 @@
 import {emptyCreative,neutralVoice} from '../src/creative.ts';
 import {canonical,projectSchema,type Project} from '../src/project.ts';
+import {planShots} from '../src/shots.ts';
 
 export const storeKey='videobase.projects.v2';
 // The version before this one wipes its whole store if one advert has anything new in it. Only read it, so going back is safe.
@@ -105,13 +106,15 @@ export function newDraft(supplied:Project,name:string,product:string,projects:Pr
   next.script={premise:'',whyFunny:'',lines:[],captions:[],closingCopy:'',closingDelivery:'',pronunciation:{}};
   next.voice={referenceName:'',voiceId:'',direction:neutralVoice,auditions:next.voice.auditions.map(a=>({...a,script:previewNote,selected:false}))};
   next.assets=[];
-  next.timeline=[{id:'close',label:'Closing card',kind:'card',sourceStart:0,duration:5,audioUntil:0,spoken:false,speed:1,purpose:'Build the brief and script first.',voicePlaceholder:true}];
-  next.creative=emptyCreative(name,product);
+  next.timeline=[{id:'close',label:'Closing card',kind:'card',sourceStart:0,duration:5,audioUntil:0,spoken:false,speed:1,purpose:'',voicePlaceholder:true}];
+  next.creative=emptyCreative(name,product);planShots(next);
   delete next.authorization;next.reviews=[];next.delivery=null;next.generation=null;next.policy.maxCredits=0;
   next.preview.animaticUrl='';delete next.preview.animaticInputHash;delete next.preview.animaticFile;delete next.preview.candidates;
-  next.preview.animaticNote='No timing study yet. Complete the brief and script before producing footage.';
   return next;
 }
+
+// A draft from before new businesses had a shot list holds only its closing card.
+export function addShotList(p:Project):void{if(p.timeline.length===1&&p.status==='development')planShots(p);}
 
 export function importedCopy(loaded:Project,projects:Project[],label='imported'):Project{
   let name=`${loaded.name} (${label})`;

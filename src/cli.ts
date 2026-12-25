@@ -6,11 +6,13 @@ import {projectSchema,reviewSchema,https,recordingIdentity,fitNarratorCaptions,r
 import {loadProject,saveJson,fileDigest,verifyAssets} from './io.ts';
 import {reserveRequest,recordTask} from './spend.ts';
 import {digest} from './project.ts';
+import {attachShot} from './footage.ts';
+import {planShots} from './shots.ts';
 import {execFile} from 'node:child_process';
 
 async function main():Promise<void>{
   const [command,file,...args]=process.argv.slice(2);
-  if(!command||command==='help'){console.log(`VideoBase (no generation calls)\n\n  npm run vb -- creative-audit examples/defined-detail-colour.json\n  npm run vb -- prompt-pack examples/defined-detail-colour.json\n  npm run vb -- audit examples/defined-detail.json\n  npm run vb -- plan examples/defined-detail.json\n  npm run vb -- review-hashes examples/defined-detail.json\n  npm run vb -- import-review examples/defined-detail.json review.json\n  npm run vb -- import-asset examples/defined-detail.json asset-id path/to/file\n  npm run vb -- attach-voice examples/your-project.json recording.mp3 https://host/recording.mp3 [--method library|existing-recording|reference-recreation|human-recording --voice-id ID --record https://host/record.json]\n  npm run vb -- verify-assets examples/defined-detail.json\n  npm run vb -- render examples/defined-detail.json reels|feed draft|candidate\n  npm run vb -- release examples/your-project.json\n  npm run vb -- reserve examples/defined-detail.json\n  npm run vb -- record-task <request-id> <provider-task-id> [actual-credits]\n\nFFMPEG_PATH and FFPROBE_PATH may point to installed executables.\nMedia, ledgers and renders stay in ignored .videobase/.`);return;}
+  if(!command||command==='help'){console.log(`VideoBase (no generation calls)\n\n  npm run vb -- creative-audit examples/defined-detail-colour.json\n  npm run vb -- prompt-pack examples/defined-detail-colour.json\n  npm run vb -- audit examples/defined-detail.json\n  npm run vb -- plan examples/defined-detail.json\n  npm run vb -- review-hashes examples/defined-detail.json\n  npm run vb -- import-review examples/defined-detail.json review.json\n  npm run vb -- import-asset examples/defined-detail.json asset-id path/to/file\n  npm run vb -- attach-shot examples/your-project.json scene|process|result path/to/clip.mp4 [--same-words]\n  npm run vb -- attach-voice examples/your-project.json recording.mp3 https://host/recording.mp3 [--method library|existing-recording|reference-recreation|human-recording --voice-id ID --record https://host/record.json]\n  npm run vb -- verify-assets examples/defined-detail.json\n  npm run vb -- render examples/defined-detail.json reels|feed draft|candidate\n  npm run vb -- release examples/your-project.json\n  npm run vb -- reserve examples/defined-detail.json\n  npm run vb -- record-task <request-id> <provider-task-id> [actual-credits]\n\nFFMPEG_PATH and FFPROBE_PATH may point to installed executables.\nMedia, ledgers and renders stay in ignored .videobase/.`);return;}
   if(command==='record-task'){if(!file||!args[0])throw Error('Missing request/task id');await recordTask(process.cwd(),file,args[0],args[1]===undefined?undefined:Number(args[1]));console.log('Task receipt recorded.');return;}
   if(!file)throw Error('A project JSON file is required');const p=await loadProject(file);
   if(command==='creative-audit'){console.log(JSON.stringify(creativeAudit(p),null,2));return;}
@@ -33,11 +35,17 @@ async function main():Promise<void>{
     return;
   }
   if(command==='import-asset'){
-    const [assetId,source]=args;if(!assetId||!source)throw Error('Asset id and source file are required');const asset=p.assets.find(a=>a.id===assetId);if(!asset)throw Error('Unknown asset');
+    const [assetId,source]=args;if(!assetId||!source)throw Error('Asset id and source file are required');const asset=p.assets.find(a=>a.id===assetId);if(!asset)throw Error('This project has no asset called '+assetId+'. To add filmed footage, use attach-shot.');
     const target=path.resolve(asset.path);const root=path.resolve('.videobase','assets');if(!target.startsWith(root+path.sep))throw Error('Imported assets must be inside .videobase/assets/');await mkdir(path.dirname(target),{recursive:true});await copyFile(source,target);const before=asset.sha256;asset.sha256=fileDigest(await readFile(target));
     const newVoice=assetId===p.voice.recordingAsset&&asset.sha256!==before;
     if(newVoice){delete p.voice.recordingProvenance;delete p.voice.recordingUrl;delete p.voice.recordingDuration;delete p.voice.recordingScriptHash;}
-    await saveJson(file,p);console.log('Imported '+assetId+'. Earlier reviews affected by its contents are stale.'+(newVoice?' The preview, length and voice evidence belonged to the old recording, so they were removed. Use attach-voice to add them for this one.':''));return;
+    const newTake=!!asset.scriptHash&&asset.sha256!==before;if(newTake)delete asset.scriptHash;
+    await saveJson(file,p);console.log('Imported '+assetId+'. Earlier reviews affected by its contents are stale.'+(newVoice?' The preview, length and voice evidence belonged to the old recording, so they were removed. Use attach-voice to add them for this one.':'')+(newTake?' It is a different take, so the record of the lines it was filmed for was removed. Use attach-shot to add it to its shot.':''));return;
+  }
+  if(command==='attach-shot'){
+    const {positionals:[shot,source,...extra],values}=parseArgs({args,allowPositionals:true,options:{'same-words':{type:'boolean'}}});
+    if(!shot||!source||extra.length)throw Error('Give the shot and one file, with quotes round a file name with spaces: attach-shot '+file+' '+(shot??'scene')+' clip.mp4');
+    const {project,said}=await attachShot(process.cwd(),p,shot,source,values['same-words']);await saveJson(file,project);console.log(said);return;
   }
   if(command==='attach-voice'){
     const {positionals:[source,url,...extra],values}=parseArgs({args,allowPositionals:true,options:{method:{type:'string'},'voice-id':{type:'string'},record:{type:'string'}}});
@@ -56,6 +64,7 @@ async function main():Promise<void>{
     const recordingProvenance=method?{...(held?.method===method&&(held.referenceVoiceId??voiceId)===voiceId?held:{}),method,referenceVoiceId:voiceId,reportUrl:record,recordingSHA256:sha256}:held;
     const next=projectSchema.parse({...p,assets:[...p.assets.filter(a=>a.id!=='brand-voice'),{id:'brand-voice',path:relative,sha256,kind:'audio'}],voice:{...p.voice,recordingProvenance,recordingAsset:'brand-voice',recordingUrl:url,recordingDuration:duration,recordingScriptHash:await digest(p.script.closingCopy)}});
     const sameRecording=p.voice.recordingDuration!==undefined&&p.assets.find(a=>a.id===p.voice.recordingAsset)?.sha256===sha256;
+    planShots(next);
     const moved=fitNarratorCaptions(next,sameRecording),scriptApproved=moved>0&&await reviewStatus(p,'script')==='approved';
     const checked=projectSchema.parse(next); // A saved project must open again.
     await mkdir(path.dirname(relative),{recursive:true});await copyFile(source,relative);await saveJson(file,checked);const {label,text}=recordingIdentity(next);console.log(`Recording attached and timed.\n${label}. ${text}\n${moved?`Moved ${moved} narrator caption${moved===1?'':'s'} to fit its ${duration.toFixed(1)} seconds. The times are estimated, so check them against the recording.${scriptApproved?' The script needs approving again, because its captions changed.':''}\n`:''}It still needs a listening review.`);return;

@@ -64,6 +64,18 @@ export function retime(old:Line[],rows:Row[],maxWpm:number,sceneEnd?:number):Lin
  return out;
 }
 
+// Fits estimated lines into a take that ends before they do. Times someone has set are left alone.
+export function fitLines(p:Project,seconds:number):boolean{
+ const old=p.script.lines;
+ if(!old.some(l=>l.end>seconds)||!old.every(l=>l.estimated))return false;
+ const lines=retime([],old,p.policy.maxSpokenWpm,seconds).map((l,i)=>({...l,performance:old[i]!.performance}));
+ p.script.lines=lines;
+ p.script.captions=[...lines.map(l=>({kind:'dialogue' as const,text:l.text,start:l.start,end:l.end})),...p.script.captions.filter(c=>c.kind!=='dialogue')];
+ const chosen=p.creative?.concepts.find(x=>x.id===p.creative!.selectedId);
+ if(chosen&&sameWords(chosen.dialogue,lines))chosen.dialogue=structuredClone(lines);
+ return true;
+}
+
 function retimeScript(p:Project,rows:Row[]):void{
  const old=p.script.lines;const lines=retime(old,rows,p.policy.maxSpokenWpm,spokenEnd(p.timeline));
  const holds=new Map<Line,Project['script']['captions']>(old.map(l=>[l,[]]));

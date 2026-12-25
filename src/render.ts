@@ -3,7 +3,7 @@ import {spawn} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {mkdir,writeFile,readFile,copyFile,rename,rm,stat} from 'node:fs/promises';
 import sharp,{type OverlayOptions} from 'sharp';
-import {audit,reviewStatus,stageHash,developmentAuthorized,candidateCoverage,exactVoiceIdentityFindings,dialogueHash,canonical,filmNames,filmProblems,type Project} from './project.ts';
+import {audit,reviewStatus,stageHash,developmentAuthorized,candidateCoverage,footageFindings,isPlaceholder,exactVoiceIdentityFindings,canonical,filmNames,filmProblems,type Project} from './project.ts';
 import {fileDigest,verifyAssets,assetPath,saveJson} from './io.ts';
 import {sourceSoundFindings} from './sound.ts';
 
@@ -48,24 +48,35 @@ export async function card(p:Project,profile:'reels'|'feed',output:string,root:s
   await sharp({create:{width:1080,height:h,channels:4,background:p.brand.background}}).composite(layers).png().toFile(output);
   await saveJson(output+'.bounds.json',{profile,safe,bounds});
 }
+// Stands in for a shot in a draft. The words stay above the captions.
+async function placeholderCard(shot:Project['timeline'][number],profile:'reels'|'feed',output:string):Promise<void>{
+  const top=profile==='reels'?280:110,layers:OverlayOptions[]=[];let y=top;
+  for(const [value,size,color,most] of [['PLACEHOLDER',96,'#f2c14e',120],['No footage yet',46,'#f2c14e',70],[shot.label,60,'#ffffff',150],[shot.purpose,40,'#ffffff',380]] as const){
+    let image:Buffer,height:number,at:number=size;
+    do{
+      image=await sharp({text:{text:'<span foreground="'+color+'">'+xml(value)+'</span>',font:'Arial Bold '+at,width:900,align:'centre',wrap:'word-char',rgba:true}}).png().toBuffer();
+      height=(await sharp(image).metadata()).height??0;at-=2;
+    }while(height>most&&at>=22);
+    if(height>most)image=await sharp(image).extract({left:0,top:0,width:(await sharp(image).metadata()).width!,height:most}).png().toBuffer();
+    const {width=0}=await sharp(image).metadata();
+    layers.push({input:image,left:Math.round((1080-width)/2),top:y});y+=Math.min(height,most)+36;
+  }
+  await sharp({create:{width:1080,height:profiles[profile].height,channels:4,background:'#33363b'}}).composite(layers).png().toFile(output);
+}
 function stamp(seconds:number):string{const cs=Math.round(seconds*100);return `${Math.floor(cs/360000)}:${String(Math.floor(cs/6000)%60).padStart(2,'0')}:${String(Math.floor(cs/100)%60).padStart(2,'0')}.${String(cs%100).padStart(2,'0')}`;}
 function captions(p:Project,profile:'reels'|'feed',draft:boolean):string{
   const cfg=profiles[profile];const cardStart=p.timeline.slice(0,-1).reduce((n,s)=>n+s.duration,0);const family=(p.brand.fontFamily??'Arial').replace(/[,\r\n]/g,'');const rows=p.script.captions.filter(c=>(!draft||!!p.voice.recordingAsset||c.kind!=='narration')&&(c.kind!=='narration'||c.start<cardStart)&&(p.script.format!=='caption-led'||c.kind!=='narration')).map(line=>`Dialogue: 0,${stamp(line.start)},${stamp(line.kind==='narration'?Math.min(line.end,cardStart):line.end)},Caption,,0,0,0,,${line.text.replaceAll('{','').replaceAll('}','').replaceAll('\n','\\N')}`);
-  if(draft)rows.push('Dialogue: 1,0:00:00.00,0:59:59.00,Draft,,0,0,0,,'+(p.voice.recordingAsset?'REVIEW COPY':'PICTURE CUT / NARRATOR PENDING'));
+  if(draft)rows.push('Dialogue: 1,0:00:00.00,0:59:59.00,Draft,,0,0,0,,'+(p.timeline.some(isPlaceholder)?'DRAFT / FOOTAGE MISSING'+(p.voice.recordingAsset?'':' / NARRATOR PENDING'):p.voice.recordingAsset?'REVIEW COPY':'PICTURE CUT / NARRATOR PENDING'));
   return `[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: ${cfg.height}\nWrapStyle: 0\nScaledBorderAndShadow: yes\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\nStyle: Caption,${family},72,&H00FFFFFF,&H00FFFFFF,&H00151515,&H00151515,-1,0,0,0,100,100,0,0,1,3,0,2,90,90,${cfg.captionBottom},1\nStyle: Draft,Arial,25,&H00FFFFFF,&H00FFFFFF,&H00151515,&H00151515,0,0,0,0,100,100,0,0,3,9,0,8,55,55,30,1\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n${rows.join('\n')}\n`;
 }
 export async function render(root:string,p:Project,profile:'reels'|'feed',mode:'draft'|'candidate'):Promise<{file:string;sha256:string;report:string;inputHash:string}>{
   if(mode==='candidate'){
+    // Said before asking for approvals, which new footage would undo.
+    const waiting=await footageFindings(p,'block');if(waiting.length)throw Error(waiting.map(f=>f.message).join('\n'));
     if(!developmentAuthorized(p))for(const stage of ['brief','script','voice','animatic'] as const)if(await reviewStatus(p,stage)!=='approved')throw Error('Candidate render requires current '+stage+' approval');
     const blockers=[...(await audit(p)),...candidateCoverage(p)].filter(f=>f.level==='block');if(blockers.length)throw Error(blockers.map(f=>f.message).join('\n'));
   }
   if(mode==='candidate'&&p.brand.logo&&!p.assets.some(a=>a.path===p.brand.logo))throw Error('The logo needs its own entry in assets, so that a different logo counts as a new edit. Add '+p.brand.logo+' there, then use import-asset.');
-  if(mode==='candidate'&&p.creative){
-    const hash=await dialogueHash(p);
-    for(const shot of p.timeline.filter(s=>s.spoken)){
-      if(p.assets.find(a=>a.id===shot.assetId)?.scriptHash!==hash)throw Error('The spoken source is not bound to this exact character script.');
-    }
-  }
   const files=await verifyAssets(root,p);const ff=process.env['FFMPEG_PATH']??'ffmpeg';const probe=process.env['FFPROBE_PATH']??'ffprobe';
   if(mode==='candidate'){const silent=await sourceSoundFindings(p,files);if(silent.length)throw Error(silent.map(f=>f.message).join('\n'));}
   const key=(await stageHash(p,'animatic')).slice(0,16);const dir=path.join(root,'.videobase','renders',p.id,key,profile,mode);await mkdir(dir,{recursive:true});
@@ -74,7 +85,8 @@ export async function render(root:string,p:Project,profile:'reels'|'feed',mode:'
   for(const [i,shot] of p.timeline.entries()){
     const out=path.join(dir,`shot-${i}.mp4`);const duration=shot.duration;
     let source=shot.assetId?files[shot.assetId]:undefined;const still=shot.kind!=='video';
-    if(shot.kind==='card'){source=path.join(dir,'endcard.png');await card(p,profile,source,root);}
+    if(isPlaceholder(shot)){source=path.join(dir,`placeholder-${i}.png`);await placeholderCard(shot,profile,source);}
+    else if(shot.kind==='card'){source=path.join(dir,'endcard.png');await card(p,profile,source,root);}
     if(!source)throw Error('Missing asset for '+shot.label);
     const args=['-hide_banner','-loglevel','error','-y'];if(still)args.push('-loop','1');else args.push('-ss',String(shot.sourceStart));args.push('-i',source,'-f','lavfi','-i','anullsrc=r=48000:cl=stereo');
     // Fit the complete source frame in the review draft; subject crops are a separate editorial choice.

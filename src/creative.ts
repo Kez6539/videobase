@@ -112,7 +112,7 @@ export function creativeAudit(p:CreativeContext):CreativeFinding[]{
     if(next&&(l.estimated||next.estimated)&&l.end>next.start)block('line-room','Shorten “'+l.text+'” or change the line times in the project file. There is no room for it before “'+next.text+'”');
   }
   const sceneEnd=spokenEnd(p.timeline);
-  for(const l of estimated)if(sceneEnd!==undefined&&l.end>sceneEnd)block('line-room','Shorten “'+l.text+'” or lengthen the spoken scene in the project file. The line ends at '+l.end.toFixed(2)+' seconds and the scene at '+sceneEnd.toFixed(2)+'.');
+  for(const l of estimated)if(sceneEnd!==undefined&&l.end>sceneEnd)block('line-room','Shorten “'+l.text+'” or add a longer take of the scene with attach-shot. The line ends at '+l.end.toFixed(2)+' seconds and the scene at '+sceneEnd.toFixed(2)+'.');
   for(const role of ['process','result'] as const){
     if(!c.coverage.some(s=>s.role===role&&s.description.trim()&&s.reference.trim()))block('coverage-'+role,'Plan a concrete '+role+' shot with a continuity reference.');
   }

@@ -39,7 +39,7 @@ for(const width of [1440,390])describe(`one place for each job, ${width} wide`,{
     await pick(page,original,'edit');await page.click('.brief-editor summary');await page.fill('#scriptPremise','A new story');await page.click('#saveStory');await page.waitForSelector('#storyReason.saved');
     await page.reload();await at(page,original,'edit');assert.equal(await page.inputValue('#scriptPremise'),'A new story');
     const id=await start(page);await go(page,id,'edit');
-    assert.equal(await page.locator('.beat').count(),1);assert.equal(await page.locator('button.beat').count(),0);
+    assert.equal(await page.locator('.beat').count(),4);assert.equal(await page.locator('button.beat').count(),0);
     assert.doesNotMatch(await page.innerText('main'),/already paid for|Silence in the closing read/);await fits(page);
     await page.context().close();
   });
