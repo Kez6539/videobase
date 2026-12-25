@@ -68,7 +68,7 @@ describe('importing a review receipt',{concurrency:3},()=>{
    const p=fresh();p.reviews=held;
    await using(p,async(send)=>{
     const {code,stdout,stderr}=await send([brief,old,now]);assert.equal(code,0,stderr);
-    assert.match(stdout,/The newest decision on script is not in this project file\.[^]*download the project/);assert.doesNotMatch(stdout,/already has the current decisions/);
+    assert.match(stdout,/The newest decision on script is not in this project file\.[^]*use Export project there/);assert.doesNotMatch(stdout,/already has the current decisions/);
    });
   }
   const p=revised();p.reviews=[now];

@@ -24,7 +24,7 @@ async function main():Promise<void>{
     const reviews=bundle.reviews.map(r=>reviewSchema.parse(r));if(reviews.some(r=>Date.parse(r.at)>Date.now()+60_000))throw Error('Review date is in the future');
     const {added,skipped,current,missed}=await sortReceipt(p,reviews);
     const list=skipped.map(({review:r,reason})=>`\n  ${r.stage}, ${r.decision}, ${r.at}: ${reason}`).join('');
-    const revised='If the advert was revised in the browser, download the project there and import the receipt into that file.';
+    const revised='If the advert was revised in the browser, use Export project there and import the receipt into that file.';
     if(!current)throw Error('Nothing in this receipt is current for this project file, so nothing was imported.'+list+'\n'+revised);
     if(added.length)await saveJson(file,projectSchema.parse({...p,reviews:[...p.reviews,...added]}));
     console.log(added.length?`Imported ${added.length} review decision${added.length===1?'':'s'}, bound to these exact inputs:${added.map(r=>`\n  ${r.stage}, ${r.decision}, ${r.at}`).join('')}`:'Nothing new to import.'+(missed.length?'':' The project already has the current decisions in this receipt.'));

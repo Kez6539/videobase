@@ -17,7 +17,7 @@ The workbench has five views: ideas and service, reference comparison, voice and
 
 The address names the project and the step, so refresh, Back, Forward and a copied link all return to the same place. A link does not carry the draft: on another device the page says it is missing and asks for the exported file. A link to one of the supplied projects opens that browser's own copy. Words typed but not saved are kept in the current tab, marked "Not saved yet", until they are saved or discarded.
 
-The page is static. Notes stay in the current browser until exported. Download the project or review receipt to preserve the decision in the repository. If a saved advert cannot be opened, the others still load and the broken one is kept for download. If a save fails, the page says so and offers the file. A refused review, brief or story keeps what was typed and gives the reason beside the button. Work saved in another tab is kept, and an advert changed in both is kept twice. Importing an advert you already have asks whether to keep both, replace yours or cancel. There are no account credentials, billing access or generation calls in the web app.
+The page is static. Notes stay in the current browser until exported. Export the project or download the review receipt to preserve the decision in the repository. If a saved advert cannot be opened, the others still load and the broken one is kept for download. If a save fails, the page says so and offers the file. A refused review, brief or story keeps what was typed and gives the reason beside the button. Work saved in another tab is kept, and an advert changed in both is kept twice. Importing an advert you already have asks whether to keep both, replace yours or cancel. There are no account credentials, billing access or generation calls in the web app.
 
 ## The actual workflow
 
@@ -38,7 +38,7 @@ npm run vb -- review-hashes examples/defined-detail.json
 npm run vb -- import-review examples/defined-detail.json downloaded-reviews.json
 ```
 
-`import-review` adds the decisions made on this exact version of the advert and lists the older ones it skipped. Importing the same receipt again adds nothing. It also says when the newest decision on a stage did not reach this file. If the advert was revised in the browser, download the project as well and import the receipt into that file.
+`import-review` adds the decisions made on this exact version of the advert and lists the older ones it skipped. Importing the same receipt again adds nothing. It also says when the newest decision on a stage did not reach this file. If the advert was revised in the browser, use Export project as well and import the receipt into that file.
 
 Media stays local and outside Git. Import the source and real logo to reproduce the timing study:
 

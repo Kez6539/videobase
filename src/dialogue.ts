@@ -82,8 +82,9 @@ export function saveConcept(p:Project,id:string,edit:ConceptEdit,rows:Row[]):{li
  const scriptChanged=selected&&!sameWords(p.script.lines,rows);
  const linesChanged=scriptChanged||!sameWords(x.dialogue,rows);
  if(selected){
-  if(edit.premise!==x.premise)p.script.premise=edit.premise;
-  if(edit.serviceConnection!==x.serviceConnection)p.script.whyFunny=edit.serviceConnection;
+  // A blank story can only be filled in here: the pacing page no longer has boxes for it.
+  if(edit.premise!==x.premise||!p.script.premise.trim())p.script.premise=edit.premise;
+  if(edit.serviceConnection!==x.serviceConnection||!p.script.whyFunny.trim())p.script.whyFunny=edit.serviceConnection;
   if(scriptChanged)retimeScript(p,rows);
  }
  if(!sameWords(x.dialogue,rows))x.dialogue=retime(x.dialogue,rows,p.policy.maxSpokenWpm,spokenEnd(p.timeline));

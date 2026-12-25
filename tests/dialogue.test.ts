@@ -37,6 +37,11 @@ test('a changed situation reaches the script without replacing the separate reas
  assert.equal(p.script.premise,'He came by train.');assert.equal(p.script.whyFunny,fresh().script.whyFunny);
  assert.deepEqual(p.script.lines,fresh().script.lines);assert.deepEqual(p.script.captions,fresh().script.captions);
 });
+test('saving an idea fills in a story left blank in an older draft',async()=>{
+ const p=fresh();p.script.premise='';p.script.whyFunny=' ';save(p,all);
+ assert.equal(p.script.premise,p.creative!.concepts[0]!.premise);assert.equal(p.script.whyFunny,p.creative!.concepts[0]!.serviceConnection);
+ assert.ok(!(await audit(p)).some(f=>f.code==='script-incomplete'));
+});
 test('a changed punchline is flagged and no longer matches the recorded take',async()=>{
  const p=fresh();save(p,[ready,getTaxi,yourCar,{speaker:'Owner',text:"It's far too clean."}]);
  assert.deepEqual(p.script.lines.slice(0,3),fresh().script.lines.slice(0,3));
