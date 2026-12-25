@@ -33,6 +33,7 @@ test('the shots follow the idea, and the narrator waits for the last line and it
  assert.ok(p.policy.voiceStart>=lastLine(p)+p.policy.minReactionSeconds);
  assert.equal(text(p,'narration'),p.script.closingCopy);
  assert.deepEqual((await audit(p)).filter(f=>f.level==='block').map(f=>f.code),['voice-missing']);
+ assert.ok(!(await audit(p)).some(f=>f.code==='narration-estimated'),'there is no recording to check against yet');
  assert.match((await audit(p)).find(f=>f.code==='footage-missing')!.message,/scene.*process.*result/);
  const again=structuredClone(p);planShots(again);assert.deepEqual(again,p,'saving again moved something');
 });

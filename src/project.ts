@@ -122,7 +122,7 @@ export async function audit(p:Project):Promise<Finding[]>{
   // Notes here, because a blocker would also lock paid requests. candidateCoverage blocks the finished advert.
   findings.push(...captionFindings(p,'note'),...await footageFindings(p,'note'));
   const guessed=p.script.captions.filter(c=>c.kind==='narration'&&c.estimated);
-  if(guessed.length)findings.push({code:'narration-estimated',level:'note',message:'Estimated timing. Check these narrator captions against the recording: '+quoted(guessed)});
+  if(p.voice.recordingAsset&&guessed.length)findings.push({code:'narration-estimated',level:'note',message:'Estimated timing. Check these narrator captions against the recording: '+quoted(guessed)});
   if(p.timeline.some(s=>s.spoken)&&!findings.some(f=>f.code==='line-room'))findings.push(...plannedSilence(p,'note'));
   const lastLine=Math.max(p.script.lines.reduce((end,line)=>Math.max(end,line.end),0),...(p.script.displayCopy??[]).map(c=>c.end));
   if(p.policy.voiceStart-lastLine<p.policy.minReactionSeconds)findings.push({code:'reaction',level:'block',message:'The narration crowds the final character reaction.'});
