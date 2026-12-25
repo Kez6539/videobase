@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import raw from '../examples/defined-detail.json' with {type:'json'};
 import {projectSchema,type Project} from '../src/project.ts';
-import {storeKey,loadDrafts,trackSaves,newProjectId,importedCopy,changedParts} from '../web/drafts.ts';
+import {storeKey,earlierKey,loadDrafts,trackSaves,newProjectId,importedCopy,changedParts} from '../web/drafts.ts';
 
 function memory(initial?:string){
  let value=initial??null,full=false;
@@ -100,4 +100,35 @@ test('an invalid edit here does not undo a good save made in another tab',()=>{
  projects[0]!.name='';drafts.save();
  assert.equal(loadDrafts(store).projects[0]!.brief.audience,'Changed in one');assert.equal(drafts.unsaved().length,1);
 });
-test('the store name has not changed, so existing drafts are found',()=>assert.equal(storeKey,'videobase.projects.v1'));
+function keyed(earlier:Project[]){
+ const values=new Map([[earlierKey,JSON.stringify(earlier)]]);
+ return {getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>{values.set(k,v);}};
+}
+test('adverts from the earlier version open, and its own store is never written to',()=>{
+ const store=keyed(good()),before=store.getItem(earlierKey);
+ const {projects,unreadable}=loadDrafts(store);assert.equal(projects.length,2);
+ projects[0]!.brief.audience='Changed';projects.push(make('third-shop','Third Shop'));assert.ok(trackSaves(store,projects,unreadable).save());
+ assert.equal(store.getItem(earlierKey),before);
+ assert.deepEqual(loadDrafts(store).projects.map(p=>p.name),['First Shop','Second Shop','Third Shop']);
+ assert.equal(loadDrafts(store).projects[0]!.brief.audience,'Changed');
+});
+test('an advert added by the earlier version later on is brought in once',()=>{
+ const store=keyed(good());const {projects,unreadable}=loadDrafts(store);trackSaves(store,projects,unreadable).save();
+ store.setItem(earlierKey,JSON.stringify([...good(),make('late-shop','Late Shop')]));
+ const again=loadDrafts(store);assert.deepEqual(again.projects.map(p=>p.id),['first-shop','second-shop','late-shop']);
+ trackSaves(store,again.projects,again.unreadable).save();assert.equal(loadDrafts(store).projects.length,3);
+});
+test('two tabs taking turns share one advert, and unsaved work is never replaced',()=>{
+ const store=memory(JSON.stringify(good()));
+ const open=()=>{const {projects,unreadable}=loadDrafts(store);return {projects,drafts:trackSaves(store,projects,unreadable)};};
+ const one=open(),two=open(),idle=()=>false;
+ for(let n=0;n<3;n++){
+  one.projects[0]!.brief.audience='One '+n;one.drafts.save();assert.deepEqual(two.drafts.refresh(idle),['first-shop']);
+  two.projects[0]!.brief.audience='Two '+n;two.drafts.save();assert.deepEqual(one.drafts.refresh(idle),['first-shop']);
+ }
+ assert.equal(loadDrafts(store).projects.length,2);assert.equal(one.projects[0]!.brief.audience,'Two 2');
+ one.projects.push(make('third-shop','Third Shop'));one.projects[0]!.brief.audience='One again';one.drafts.save();
+ assert.deepEqual(two.drafts.refresh(()=>true),['third-shop']);assert.equal(two.projects[0]!.brief.audience,'Two 2');
+ two.projects[0]!.brief.audience='Typed before';assert.deepEqual(two.drafts.refresh(idle),[]);
+ two.drafts.save();assert.equal(two.drafts.kept(),'First Shop (other tab)');
+});

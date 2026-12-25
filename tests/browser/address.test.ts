@@ -179,7 +179,7 @@ describe('addresses and unsaved words',{concurrency:2},()=>{for(const width of [
       await pick(page,taxi,step);await page.reload();await at(page,taxi,step);
       assert.deepEqual(await read(),typed.map(([id,v])=>[id,id===lateBox?lateWords:v]),`${step} lost words`);
     }
-    assert.equal(await page.evaluate(()=>localStorage.getItem('videobase.projects.v1')),null);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('videobase.projects.v2')),null);
     await page.context().close();
   });
 });});

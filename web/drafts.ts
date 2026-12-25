@@ -1,14 +1,16 @@
 import {emptyCreative,neutralVoice} from '../src/creative.ts';
 import {canonical,projectSchema,type Project} from '../src/project.ts';
 
-export const storeKey='videobase.projects.v1';
+export const storeKey='videobase.projects.v2';
+// The version before this one wipes its whole store if one advert has anything new in it. Only read it, so going back is safe.
+export const earlierKey='videobase.projects.v1';
 type Store=Pick<Storage,'getItem'|'setItem'>;
 
-export function loadDrafts(store:Store):{projects:Project[];unreadable:unknown[]}{
+function readStore(store:Store,key:string):{projects:Project[];unreadable:unknown[]}|undefined{
   const projects:Project[]=[],unreadable:unknown[]=[];
   let text:string|null=null;
-  try{text=store.getItem(storeKey);}catch{/* Storage is blocked. The first save reports it. */}
-  if(!text)return {projects,unreadable};
+  try{text=store.getItem(key);}catch{/* Storage is blocked. The first save reports it. */}
+  if(!text)return undefined;
   let saved:unknown;
   try{saved=JSON.parse(text);}catch{saved=text;}
   for(const record of Array.isArray(saved)?saved:[saved]){
@@ -16,6 +18,13 @@ export function loadDrafts(store:Store):{projects:Project[];unreadable:unknown[]
     if(parsed.success)projects.push(parsed.data);else unreadable.push(record);
   }
   return {projects,unreadable};
+}
+export function loadDrafts(store:Store):{projects:Project[];unreadable:unknown[]}{
+  const now=readStore(store,storeKey),earlier=readStore(store,earlierKey);
+  if(!now)return earlier??{projects:[],unreadable:[]};
+  // An older tab, or a spell back on the earlier version, may have added an advert there since.
+  const held=new Set([...now.projects,...now.unreadable].map(r=>(r as {id?:unknown}|null)?.id));
+  return {projects:[...now.projects,...(earlier?.projects??[]).filter(p=>!held.has(p.id))],unreadable:now.unreadable};
 }
 
 // Unreadable records are written back beside the good ones, so a save never drops them.
@@ -49,6 +58,18 @@ export function trackSaves(store:Store,projects:Project[],unreadable:unknown[]){
       for(const [id,text] of next)if(!newer.has(id))lastGood.set(id,text);
       for(const [id,text] of stored())if(!newer.has(id))seen.set(id,text);
       return true;
+    },
+    // Brings in what another tab saved, except over an advert with work of its own here. Returns what changed.
+    refresh(busy:(id:string)=>boolean):string[]{
+      const changed:string[]=[];
+      for(const [id,text] of stored()){
+        if(text===seen.get(id))continue;
+        const at=projects.findIndex(p=>p.id===id);
+        if(at>=0&&(busy(id)||JSON.stringify(projects[at])!==lastGood.get(id)))continue;
+        projects[at<0?projects.length:at]=JSON.parse(text) as Project;
+        lastGood.set(id,text);seen.set(id,text);changed.push(id);
+      }
+      return changed;
     },
     unsaved:():Project[]=>projects.filter(p=>JSON.stringify(p)!==lastGood.get(p.id)),
     problem:()=>problem,

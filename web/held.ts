@@ -12,6 +12,7 @@ export function holdWords(store:Pick<Storage,'getItem'|'setItem'>){
       if(words===undefined)held.delete(at);else held.set(at,words);
       try{store.setItem(key,JSON.stringify([...held]));stored=true;}catch{stored=false;}
     },
+    any:(project:string)=>[...held.keys()].some(k=>k.startsWith(project+'/')),
     // True when a refresh would lose words, because the browser would not store them.
     atRisk:()=>!stored&&held.size>0
   };

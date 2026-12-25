@@ -196,7 +196,7 @@ describe('ideas page',{concurrency:3},()=>{for(const width of [1440,390])describ
     await go(page,'signal-yard','voice');assert.doesNotMatch(await notes(),/Defined Detail/);
     await go(page,'signal-yard','creative');await load(page,old('signal-two'));
     await go(page,'signal-two','voice');assert.doesNotMatch(await notes(),/Defined Detail/);
-    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('videobase.projects.v1')!).filter((p:{id:string})=>p.id.startsWith('signal')).map((p:{voice:{voiceId:string}})=>p.voice.voiceId));
+    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('videobase.projects.v2')!).filter((p:{id:string})=>p.id.startsWith('signal')).map((p:{voice:{voiceId:string}})=>p.voice.voiceId));
     assert.deepEqual(saved,['','']);
     await page.context().close();
   });
@@ -205,7 +205,7 @@ describe('ideas page',{concurrency:3},()=>{for(const width of [1440,390])describ
     const page=await open(width,'',{hasTouch:phone});await at(page,taxi,'creative');
     const p=example(taxi);p.id='two-sources-x1';p.name='Two sources';p.brief.proof.push({claim:'Open six days a week.',source:'https://example.com/hours'});
     await load(page,p);assert.ok(!await isOpen(page,'#brief'));
-    const stored=()=>page.evaluate(()=>(JSON.parse(localStorage.getItem('videobase.projects.v1')!) as {id:string;brief:{tone:string;proof:unknown}}[]).find(x=>x.id==='two-sources-x1')!.brief);
+    const stored=()=>page.evaluate(()=>(JSON.parse(localStorage.getItem('videobase.projects.v2')!) as {id:string;brief:{tone:string;proof:unknown}}[]).find(x=>x.id==='two-sources-x1')!.brief);
     await page.click('#brief>summary');await picture(page,'two-sources',width);await page.fill('#briefTone','Warmer');
     await page.reload();await at(page,p.id,'creative');assert.equal(await page.inputValue('#briefTone'),'Warmer','unsaved words were lost');assert.ok(await isOpen(page,'#brief'));
     await page.click('#saveBrief');await page.waitForSelector('#briefReason.saved');

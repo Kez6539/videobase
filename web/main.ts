@@ -255,4 +255,12 @@ async function recordReview():Promise<void>{
 }
 window.addEventListener('beforeunload',ev=>{if(drafts.unsaved().length||held.atRisk())ev.preventDefault();});
 window.addEventListener('hashchange',follow);
+// Another tab saved. Show its version here unless this tab has words or a question still open.
+window.addEventListener('storage',()=>{
+  if(recording||document.querySelector('dialog[open]'))return;
+  const changed=drafts.refresh(held.any);
+  if(!changed.includes(current.id))return;
+  current=projects.find(p=>p.id===current.id)!;
+  if(!missing)void draw();
+});
 follow();
