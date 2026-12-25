@@ -21,7 +21,7 @@ function briefEditor(p:Project,need:(...codes:string[])=>string):string{
 }
 export function creativeView(p:Project):string{
  const c=p.creative;
- if(!c)return '<div class="folds brief">'+fold('brief','The business brief',briefEditor(p,()=>''))+'</div><div class="section-heading"><div><p class="eyebrow">01 / Ideas before filming</p><h2>Start with the service.</h2><p>Develop several situations, a visible service result and the actual branded read.</p></div></div><button class="primary" id="startCreative">Start creative development</button>';
+ if(!c)return '<div class="folds brief">'+fold('brief','The business brief',briefEditor(p,()=>''))+'</div><div class="section-heading"><div><h2>Ideas &amp; service</h2><p>Develop several situations, a visible service result and the actual branded read.</p></div></div><button class="primary" id="startCreative">Start creative development</button>';
  const findings=creativeAudit(p),blocks=findings.filter(f=>f.level==='block').length,left=new Set(findings),rejected=findings.find(f=>f.code==='project-rejected');
  // The page header already says it is rejected and why.
  if(rejected)left.delete(rejected);
@@ -47,9 +47,10 @@ export function creativeView(p:Project):string{
  (c.rejectedLessons.length?fold('lessons','Decisions from the rejected cuts',c.rejectedLessons.map(r=>'<p><b>'+e(r.name)+'</b>: '+e(r.reason)+'<br>'+e(r.evidence)+'</p>').join('')):'');
  let pack='';if(!blocks)pack=promptPack(p).scene;
  const judgement=findings.find(f=>f.code==='editorial-judgment');if(judgement)left.delete(judgement);
- return '<div class="section-heading"><div><p class="eyebrow">01 / Ideas before filming</p><h2>Make the service the story.</h2><p>Developing an idea is an editorial choice. It does not approve a finished advert.</p></div></div><div class="folds brief">'+brief+'</div>'+
- chosenCard+need(...[...left].map(f=>f.code))+
- '<h3 class="list-title">'+(chosen?'Other ideas':'Choose an idea')+'</h3><div class="folds">'+list+'</div>'+
+ const rest=need(...[...left].map(f=>f.code));
+ return '<div class="section-heading"><div><h2>Ideas &amp; service</h2><p>Write the brief, choose one idea and plan the film. Developing an idea does not approve the advert.</p></div></div><div class="folds brief">'+brief+'</div>'+
+ chosenCard+(chosen?rest:'')+
+ '<h3 class="list-title">'+(chosen?'Other ideas':'Choose an idea')+'</h3>'+(chosen?'':rest)+'<div class="folds">'+list+'</div>'+
  '<h3 class="list-title">The rest of the plan</h3><div class="folds">'+parts+(pack?fold('directions','Read the filming directions','<pre class="prompt-copy">'+e(pack)+'</pre>'):'')+'</div>'+
  '<div class="export"><button class="primary" id="exportPromptPack" '+(blocks?'disabled':'')+'>Export filming directions</button><p class="small">'+(rejected?'This advert was rejected, so it has no filming directions. Choose another advert or start a new one.'+(p.preview.candidates?.length?' The rejected films are on Review &amp; credits.':''):blocks?blocks+(blocks===1?' thing':' things')+' to finish first, marked above.':e(judgement?.message))+'</p></div>';
 }

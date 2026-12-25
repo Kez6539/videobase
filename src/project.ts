@@ -111,7 +111,7 @@ export async function audit(p:Project):Promise<Finding[]>{
   for(const line of p.script.lines){
     const count=words(line.text);const wpm=count/(line.end-line.start)*60;
     if(wpm>p.policy.maxSpokenWpm){
-      if(count<=5)findings.push({code:'short-line-rate',level:'note',message:line.speaker+' has a '+count+'-word turn at '+Math.round(wpm)+' words/minute across its stated speech window. This short-window rate is advisory: listen for intelligibility and pace, keeping the real timestamps and original speech speed.'});
+      if(count<=5)findings.push({code:'short-line-rate',level:'note',message:line.speaker+' says “'+line.text+'” at '+Math.round(wpm)+' words/minute. Listen that it is clear. Keep its real times and speed.'});
       else findings.push({code:'rushed-line',level:'block',message:line.speaker+' is planned at '+Math.round(wpm)+' words/minute. Re-perform or extend the shot; do not speed up dialogue.'});
     }
   }

@@ -88,8 +88,8 @@ export function creativeAudit(p:CreativeContext):CreativeFinding[]{
   const ids=c.concepts.map(x=>x.id);
   if(new Set(ids).size!==ids.length)block('concept-duplicate','Each concept needs its own identity.');
   const chosen=c.concepts.find(x=>x.id===c.selectedId);
-  if(!chosen)block('concept-selection','Choose a developed concept and explain the decision.');
-  if(!c.selectionReason.trim())block('selection-reason','Explain why this idea is stronger than the alternatives.');
+  if(!chosen)block('concept-selection','Choose one idea to develop, then write why it is the strongest.');
+  else if(!c.selectionReason.trim())block('selection-reason','Explain why this idea is stronger than the alternatives.');
   for(const [key,label] of [['serviceTruth','service truth'],['audienceRecognition','recognisable audience situation'],['continuity','continuity reference']] as const){
     if(!c[key].trim())block('creative-'+key,'Write the '+label+'.');
   }
