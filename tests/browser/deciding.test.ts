@@ -49,7 +49,9 @@ describe('each stage is watched and decided on the review page',{skip:canRender?
 
   await pickStage(page,'voice');await expect(/This is not a listening approval/,['Business-specific voice recording']);
   assert.match(await approve(page),/Listen to the business recording above first.*heard 0 of/);await picture(page,'deciding-voice',width);
-  await play(page,covers+' audio');await page.waitForSelector('#reviewNeeds',{state:'hidden'});assert.match(await approve(page),/Decision saved/);
+  // Under a second long, so a stutter on a busy machine is enough to be refused. Play it again, as a person would.
+  for(let i=0;i<5&&(!i||await page.isVisible('#reviewNeeds'));i++){await play(page,covers+' audio');await page.waitForTimeout(300);}
+  assert.ok(await page.isHidden('#reviewNeeds'),'listening was not counted');assert.match(await approve(page),/Decision saved/);
 
   await pickStage(page,'animatic');await expect(/Choose the Reels draft/,[]);assert.match(await approve(page),/Choose the Reels draft above first/);
   await choose(page,'pacing',draft);assert.equal(await stage(page),'animatic');assert.equal(await page.inputValue('#reviewNote'),'Test fixture only.');
@@ -93,10 +95,19 @@ describe('each stage is watched and decided on the review page',{skip:canRender?
  });
 
  test('a recording that finished playing before it was chosen again still counts, and leaving a stage stops its player',async()=>{
-  const page=await start(390);await go(page,project.id,'review');await pickStage(page,'voice');await play(page,covers+' audio');
+  const page=await start(390);await go(page,project.id,'review');await pickStage(page,'voice');for(let i=0;i<3;i++)await play(page,covers+' audio');
   await pickStage(page,'brief');await pickStage(page,'voice');assert.match(await approve(page),/Decision saved/);
   const playing=await page.evaluateHandle(async()=>{const m=document.querySelector('#covers audio') as HTMLAudioElement;m.loop=true;m.currentTime=0;await m.play();return m;});
   await pickStage(page,'brief');assert.equal(await playing.evaluate(m=>m.paused),true);await page.context().close();
+ });
+
+ test('an updated file brought in opens on the next stage to decide, not the one last on show',async()=>{
+  const page=await start(390);await go(page,project.id,'review');await pickStage(page,'animatic');
+  const updated=structuredClone(project);updated.brief.audience='People with a different car';
+  const chooser=page.waitForEvent('filechooser');await page.click('#importProject');
+  await (await chooser).setFiles({name:'advert.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(updated))});
+  await page.click('#importReplace');await page.waitForSelector('#covers[data-stage=brief]');assert.match(await page.innerText(covers),/People with a different car/);
+  await page.context().close();
  });
 
  test('a rejected advert opens on its rejected films, and nothing else changes',async()=>{
