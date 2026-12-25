@@ -27,7 +27,7 @@ describe('status and filming directions',{concurrency:2},()=>{for(const width of
   await page.evaluate(()=>scrollTo(0,0));await picture(page,'rejected',width);await page.locator('.export').scrollIntoViewIfNeeded();await picture(page,'rejected-export',width);
   await page.reload();await at(page,rejected,'creative');assert.equal(await status().innerText(),'Rejected');
   for(const step of steps.slice(1)){await go(page,rejected,step);assert.equal(await status().innerText(),'Rejected');assert.match(await page.innerText('.status-reason'),why);await fits(page);if(step==='edit')await picture(page,'rejected-edit',width);}
-  assert.equal((await page.innerText('.findings')).includes('Rejected by Keiron'),false,'the reason is repeated');
+  assert.equal((await page.innerText('main')).includes('Rejected by Keiron'),false,'the reason is repeated');
   const films=page.locator('main .film-card');assert.equal(await films.count(),2);
   for(const film of await films.all()){assert.match(await film.innerText(),/rejected cut/i);const v=film.locator('video');await v.scrollIntoViewIfNeeded();assert.ok(await v.isVisible());assert.match((await v.getAttribute('src'))!,/colour-visual-(reels|feed)\.mp4$/);}
   await picture(page,'rejected-films',width);

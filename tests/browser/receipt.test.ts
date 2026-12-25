@@ -24,10 +24,10 @@ for(const width of [1440,390])test(`a corrected decision reaches the project onc
     const send=()=>promisify(execFile)(process.execPath,['--import','tsx','src/cli.ts','import-review',file,receipt]);
     await at(page,taxi,'creative');await go(page,taxi,'review');
     await decide(page,'changes','The ending is too long.',1);
-    await go(page,taxi,'voice');await page.fill('#closingCopy','A shorter ending for the test.');await page.click('#saveVoice');
+    await go(page,taxi,'voice');await page.fill('#closingDelivery','A shorter ending for the test.');await page.click('#saveVoice');
     await page.waitForFunction(()=>document.body.innerText.includes('Direction saved.'));
     await go(page,taxi,'review');
-    await download(page,'#downloadProject',file);
+    await download(page,'#exportTop',file);
     await decide(page,'approved','The shorter ending works.',2);await picture(page,'receipt-history',width);
     await download(page,'#downloadReviews',receipt);
 

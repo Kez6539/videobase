@@ -63,7 +63,7 @@ Compile separate scene, coverage, voice and assembly directions without spending
 
 Read [the creative-director brief](prompts/creative-director.md) before writing filming prompts. A generic narrator sentence cannot substitute for the actual business close. A plan cannot substitute for produced process/result footage. Changed dialogue cannot silently retain an old filming prompt or spoken-source binding.
 
-For another business, use **New business** in the workbench. The draft opens on its brief, followed by five ideas to write. Filming directions can be exported once the brief, one idea, what the film must show and the spoken ending are written; no file editing is needed. The directions use that project's own brief, shots and delivery notes. A new draft has no narrator until you choose one on Voice & script. Voice recordings, media and generation requests are still added to the exported project. Do not copy the Defined Detail joke into an unrelated company.
+For another business, use **New business** in the workbench. The draft opens on its brief, followed by five ideas to write. Filming directions can be exported once the brief, one idea, what the film must show and the spoken ending are written; no file editing is needed. The directions use that project's own brief, shots and delivery notes. A new draft has no narrator until you choose one on Voice & script. The closing words are written once, on Ideas & service, and shown on Voice & script. Voice recordings, media and generation requests are still added to the exported project. Do not copy the Defined Detail joke into an unrelated company.
 
 ## Spending
 

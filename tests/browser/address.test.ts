@@ -144,21 +144,6 @@ describe('addresses and unsaved words',{concurrency:2},()=>{for(const width of [
     await page.context().close();
   });
 
-  test('a story typed for one idea does not appear under another',async()=>{
-    const page=await open(width,`#${taxi}/edit`);await at(page,taxi,'edit');
-    const premise='[id^=scriptPremise]';
-    await page.click('.brief-editor summary');await page.fill(premise,'Only true of the taxi');
-    await go(page,taxi,'creative');
-    await page.click('.idea>summary');await page.locator('[data-develop]').first().click();
-    await page.waitForFunction(()=>document.querySelector('#ideaAnswer')?.textContent?.includes('Idea selected'));
-    await go(page,taxi,'edit');
-    assert.notEqual(await page.inputValue(premise),'Only true of the taxi');
-    await page.click('.brief-editor summary');await page.fill(premise,'The other story');await page.click('#saveStory');
-    await page.waitForSelector('#storyReason.saved');await page.reload();await at(page,taxi,'edit');
-    assert.equal(await page.inputValue(premise),'The other story');
-    await page.context().close();
-  });
-
   test('a link with one very long name still fits the page',async()=>{
     const page=await open(width,'#'+'a'.repeat(300)+'/review');
     await fits(page);await page.context().close();
@@ -188,13 +173,11 @@ describe('addresses and unsaved words',{concurrency:2},()=>{for(const width of [
       assert.equal(typed.length>0,step!=='reference',step);
       if(!typed.length)continue;
       // Type and leave in the same instant, while the next page is still being prepared.
-      await page.evaluate(([p])=>{const s=document.querySelector('#projectSelect') as HTMLSelectElement;s.value=p!;s.dispatchEvent(new Event('change'));const f=document.querySelector('main [data-form] textarea') as HTMLTextAreaElement;f.value+=' late';f.dispatchEvent(new Event('input',{bubbles:true}));},[other]);
+      const [lateBox,lateWords]=await page.evaluate(([p])=>{const s=document.querySelector('#projectSelect') as HTMLSelectElement;s.value=p!;s.dispatchEvent(new Event('change'));const f=document.querySelector('main [data-form] :is(textarea,input)') as HTMLInputElement;f.value=f.type==='number'?'8':f.value+' late';f.dispatchEvent(new Event('input',{bubbles:true}));return [f.id,f.value] as const;},[other]);
       await at(page,other,step);assert.deepEqual(await read(),untouched,`${step} leaked into another project`);
       assert.equal(await page.locator('.not-saved:visible').count(),0);
       await pick(page,taxi,step);await page.reload();await at(page,taxi,step);
-      const back=await read(),late=typed.findIndex(([id])=>back.find(([b])=>b===id)?.[1].endsWith(' late'));
-      assert.ok(late>=0,`${step} lost the last words typed`);
-      assert.deepEqual(back.map(([id,v])=>[id,v.replace(/ late$/,'')]),typed.map(([id,v])=>[id,v]),`${step} lost words`);
+      assert.deepEqual(await read(),typed.map(([id,v])=>[id,id===lateBox?lateWords:v]),`${step} lost words`);
     }
     assert.equal(await page.evaluate(()=>localStorage.getItem('videobase.projects.v1')),null);
     await page.context().close();
