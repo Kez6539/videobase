@@ -7,14 +7,14 @@ const plan=[
  {id:'result',role:'result',label:'Finished result'}
 ] as const;
 const reaction=1.5; // Quiet left after the last line. The policy's minimum is only the least a finished film may have.
-const tail=1;
+const tail=1; // Given when the closing card has to grow. The checks accept .6, so a shorter hold someone chose is kept.
 const round=(n:number)=>Math.round(n*100)/100;
 const startOf=(timeline:Shot[],id:string)=>{let at=0;for(const s of timeline){if(s.id===id)return at;at+=s.duration;}return undefined;};
 
 // The shot list made here, rather than one arranged by hand.
 export function isPlanned(p:Project):boolean{
- const close=p.timeline.at(-1)!;
- return !!p.creative&&close.kind==='card'&&!isPlaceholder(close)&&p.timeline.slice(0,-1).every(s=>plan.some(x=>x.id===s.id&&x.role===s.role));
+ const close=p.timeline.at(-1)!,shots=p.timeline.slice(0,-1);
+ return !!p.creative&&close.kind==='card'&&!isPlaceholder(close)&&(!shots.length||shots.length===plan.length&&plan.every((x,i)=>x.id===shots[i]!.id&&x.role===shots[i]!.role));
 }
 export const plannedLength=(p:Project,shot:Shot):number=>isPlanned(p)?p.creative!.coverage.find(c=>c.role===shot.role)?.duration??4:shot.duration;
 
@@ -65,6 +65,6 @@ export function planShots(p:Project):void{
  const length=p.voice.recordingDuration??words(p.script.closingCopy)/p.policy.maxNarrationWpm*60;
  writeNarratorCaptions(p,length);
  const short=p.policy.voiceStart+length+tail-timelineDuration(p);
- if(short>0)close.duration=Math.ceil((close.duration+short)*10)/10;
+ if(short>tail-.6)close.duration=Math.ceil((close.duration+short)*10)/10;
  close.duration=Math.max(close.duration,p.policy.minEndcardSeconds);
 }

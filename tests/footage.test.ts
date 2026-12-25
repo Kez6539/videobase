@@ -9,6 +9,7 @@ import taxi from '../examples/defined-detail-taxi.json' with {type:'json'};
 import {saveConcept} from '../src/dialogue.ts';
 import {audit,candidateCoverage,dialogueHash,footageFindings,isPlaceholder,projectSchema,timelineDuration,type Project} from '../src/project.ts';
 import {loadProject,saveJson} from '../src/io.ts';
+import {attachShot} from '../src/footage.ts';
 import {placeholderCard} from '../src/render.ts';
 import {planShots} from '../src/shots.ts';
 import {addShotList,newDraft} from '../web/drafts.ts';
@@ -49,11 +50,19 @@ test('a long ending gets a closing card long enough for it',()=>{
  const p=broker();p.script.closingCopy='Signal Yard. '+'Every business mobile on one clear bill for the whole office '.repeat(3)+'. Ask for a quote.';planShots(p);
  assert.ok(p.policy.voiceStart+p.script.closingCopy.split(' ').length/p.policy.maxNarrationWpm*60<timelineDuration(p)-.6);
 });
+test('a closing hold someone chose is kept while the recording still fits it',()=>{
+ const p=broker();p.voice.recordingAsset='read';p.voice.recordingDuration=8;planShots(p);
+ const close=()=>p.timeline.at(-1)!,hold=Math.round((close().duration-.3)*100)/100;assert.ok(hold>p.policy.minEndcardSeconds);
+ close().duration=hold;planShots(p);assert.equal(close().duration,hold);
+});
 test('a draft saved before shot lists gets one, and arranged or rejected adverts are left alone',()=>{
  const old=broker(),whole=structuredClone(old);
  old.timeline=[old.timeline.at(-1)!];old.policy.voiceStart=12.1;old.script.captions=old.script.captions.filter(c=>c.kind==='dialogue');old.preview.animaticNote='No timing study yet.';
  addShotList(old);assert.deepEqual(old,whole);
  for(const source of [taxi,raw]){const p=projectSchema.parse(structuredClone(source)),same=structuredClone(p);addShotList(p);planShots(p);assert.deepEqual(p,same);}
+});
+test('shots put in another order by hand, or taken out, stay that way',()=>{
+ for(const order of [[0,2,1,3],[0,2,3]]){const p=broker();p.timeline=order.map(i=>p.timeline[i]!);const same=structuredClone(p);planShots(p);assert.deepEqual(p,same);}
 });
 test('placeholders never count as footage',async()=>{
  const p=broker();
@@ -84,10 +93,14 @@ describe('adding footage from the command line',{concurrency:3,skip:canRender?fa
  test('what is not footage is refused and nothing changes',using(broker(),async({root,clip,add,read})=>{
   const before=await read(),render=path.join(root,'.videobase','renders','shot-0.mp4');await saveJson(path.join(root,'.videobase','renders','x.json'),{});await copyFile(clip('scene.mp4'),render);
   await writeFile(path.join(root,'fake.mp4'),'not a film');
-  for(const [shot,file,why] of [['scene',clip('silent.mp4'),/no sound/],['scene',clip('still.png'),/filmed clip/],['process',clip('read.wav'),/filmed clip/],['process',path.join(root,'fake.mp4'),/filmed clip/],['scene',render,/rendered from an advert/],['close',clip('process.mp4'),/closing card/],['garden',clip('process.mp4'),/no shot called garden.*scene.*process.*result/],['process',path.join(root,'gone.mp4'),/no file/]] as const){
+  for(const [shot,file,why] of [['scene',clip('silent.mp4'),/no sound/],['scene',clip('still.png'),/filmed clip/],['process',clip('read.wav'),/filmed clip/],['process',clip('copied-draft.mp4'),/rendered from an advert/],['process',path.join(root,'fake.mp4'),/filmed clip/],['scene',render,/rendered from an advert/],['close',clip('process.mp4'),/closing card/],['garden',clip('process.mp4'),/no shot called garden.*scene.*process.*result/],['process',path.join(root,'gone.mp4'),/no file/]] as const){
    const r=await add(shot,file);assert.equal(r.code,1,shot+' '+file);assert.match(r.stderr,why);
   }
   assert.deepEqual(await read(),before);
+ }));
+ test('a file that gives no length for its picture is measured by the picture, not the sound',using(broker(),async({root,clip,read})=>{
+  const long=await attachShot(root,await read(),'process',clip('long-sound.mkv'));assert.match(long.said,/2\.00 seconds long and the film uses 2\.00/);
+  const length=(await attachShot(root,long.project,'result',clip('no-length.webm'))).project.timeline[2]!.duration;assert.ok(length>2.9&&length<=3.05,String(length));
  }));
  test('a scene waits for its lines, and adding the same clip again restores a lost copy',using(broker(),async({root,clip,add,read})=>{
   const file=path.join(root,'project.json'),p=await read(),unwritten=structuredClone(p);saveConcept(unwritten,'idea-1',idea,[]);planShots(unwritten);await saveJson(file,unwritten);
@@ -103,6 +116,12 @@ describe('adding footage from the command line',{concurrency:3,skip:canRender?fa
   const swapped=await vb(root,'import-asset','shot-scene',clip('new-scene.mp4'));assert.match(swapped.stdout,/different take/);assert.equal((await read()).assets.find(a=>a.id==='shot-scene')!.scriptHash,undefined);await saveJson(file,p);
   assert.equal((await add('scene',clip('scene.mp4'),'--same-words')).code,0);assert.deepEqual(await footageFindings(await read(),'block'),[]);
   await saveJson(file,p);assert.equal((await add('scene',clip('new-scene.mp4'))).code,0);assert.deepEqual(await footageFindings(await read(),'block'),[]);
+ }));
+ test('a take of earlier lines is still refused after a newer take has replaced it',using(broker(),async({root,clip,read})=>{
+  const p=(await attachShot(root,await read(),'scene',clip('scene.mp4'))).project;saveConcept(p,'idea-1',idea,[rows[0]!,{speaker:'Bob',text:'That one still rings.'}]);planShots(p);
+  const next=(await attachShot(root,p,'scene',clip('new-scene.mp4'))).project;
+  await assert.rejects(attachShot(root,next,'scene',clip('scene.mp4')),/filmed for earlier lines/);
+  await attachShot(root,next,'scene',clip('scene.mp4'),true);
  }));
  test('a take shorter than the estimate moves the estimated lines, never ones someone has set',using(broker(),async({root,clip,add,read})=>{
   assert.match((await add('scene',clip('short-scene.mp4'))).stdout,/moved to fit/);let p=await read();

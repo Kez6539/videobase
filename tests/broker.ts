@@ -1,4 +1,5 @@
 import {execFile} from 'node:child_process';
+import {writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {promisify} from 'node:util';
 import raw from '../examples/defined-detail.json' with {type:'json'};
@@ -24,11 +25,12 @@ export function broker():Project{
 }
 // Coloured clips with a tone for the voices. They stand in for filmed footage and a recorded read.
 export async function clips(root:string):Promise<void>{
- const make=(...args:string[])=>promisify(execFile)(ffmpeg,['-v','error','-y','-threads','1',...args]);
+ const make=(...args:string[])=>promisify(execFile)(ffmpeg,['-v','error','-y','-threads','1',...args],{encoding:'buffer'});
  const picture=(colour:string,seconds:number)=>['-f','lavfi','-i',`color=c=${colour}:s=108x192:r=30:d=${seconds}`],tone=(seconds:number)=>['-f','lavfi','-i',`sine=f=220:d=${seconds}`],at=(name:string)=>path.join(root,name);
  await Promise.all([
   make(...picture('blue',8),...tone(8),at('scene.mp4')),make(...picture('navy',9),...tone(9),at('new-scene.mp4')),make(...picture('blue',4),...tone(4),at('short-scene.mp4')),
   make(...picture('blue',8),at('silent.mp4')),make(...picture('green',6),at('process.mp4')),make(...picture('orange',3),at('result.mp4')),
-  make(...tone(6),at('read.wav')),make(...picture('red',1),'-frames:v','1',at('still.png'))
+  make(...tone(6),at('read.wav')),make(...picture('green',2),...tone(6),at('long-sound.mkv')),make(...picture('green',2),'-metadata','comment=Rendered by VideoBase',at('copied-draft.mp4')),
+  make(...picture('green',3),'-c:v','libvpx','-deadline','realtime','-cpu-used','8','-f','webm','pipe:1').then(r=>writeFile(at('no-length.webm'),r.stdout)),make(...picture('red',1),'-frames:v','1',at('still.png'))
  ]);
 }

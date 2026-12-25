@@ -6,6 +6,7 @@ import sharp,{type OverlayOptions} from 'sharp';
 import {audit,reviewStatus,stageHash,developmentAuthorized,candidateCoverage,footageFindings,isPlaceholder,exactVoiceIdentityFindings,canonical,filmNames,filmProblems,type Project} from './project.ts';
 import {fileDigest,verifyAssets,assetPath,saveJson} from './io.ts';
 import {sourceSoundFindings} from './sound.ts';
+import {renderMark} from './footage.ts';
 
 export const profiles={reels:{width:1080,height:1920,captionBottom:720,safe:[65,269,1015,1248]},feed:{width:1080,height:1350,captionBottom:155,safe:[70,60,1010,1290]}} as const;
 async function run(program:string,args:string[],cwd:string):Promise<string>{return new Promise((resolve,reject)=>{const child=spawn(program,args,{cwd,windowsHide:true,stdio:['ignore','pipe','pipe']});let output='';child.stdout.on('data',(b:Buffer)=>output+=b.toString());child.stderr.on('data',(b:Buffer)=>output+=b.toString());child.on('error',reject);child.on('close',code=>code===0?resolve(output):reject(Error(program+' failed:\n'+output.slice(-5000))));});}
@@ -134,7 +135,7 @@ export async function render(root:string,p:Project,profile:'reels'|'feed',mode:'
   }
   if(mixInputs.length>1)args.push('-filter_complex',audioFilters.join(';')+';'+mixInputs.join('')+'amix=inputs='+mixInputs.length+':duration=first:normalize=0,'+af+'[out]','-map','0:v','-map','[out]');
   else args.push('-af',af);
-  args.push('-vf','ass=captions.ass:fontsdir=fonts','-t',String(total),'-c:v','libx264','-preset','fast','-threads','2','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','2','-b:a','192k','-movflags','+faststart',output);
+  args.push('-vf','ass=captions.ass:fontsdir=fonts','-t',String(total),'-c:v','libx264','-preset','fast','-threads','2','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','2','-b:a','192k','-metadata','comment='+renderMark,'-movflags','+faststart',output);
   await run(ff,args,dir);await run(ff,['-hide_banner','-loglevel','error','-i',output,'-f','null','-'],dir);
   const metadata=JSON.parse(await run(probe,['-v','error','-show_streams','-show_format','-of','json',output],dir)) as {streams:Array<{codec_type:string;width?:number;height?:number;sample_rate?:string}>,format:{duration:string}};
   if(!metadata.streams.some(s=>s.codec_type==='video'&&s.width===1080&&s.height===height)||!metadata.streams.some(s=>s.codec_type==='audio'&&s.sample_rate==='48000')||Math.abs(Number(metadata.format.duration)-total)>.25)throw Error('Output metadata does not match the timeline');
