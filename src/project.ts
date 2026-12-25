@@ -94,7 +94,8 @@ export async function sortReceipt(p:Project,received:Review[]):Promise<{added:Re
 }
 export function timelineDuration(p:Project):number{return p.timeline.reduce((sum,s)=>sum+s.duration,0);}
 export function words(text:string):number{return text.trim().split(/\s+/).filter(Boolean).length;}
-const plain=(text:string)=>text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+// The words, without capitals or punctuation. “£20” and “50%” keep their signs, because they change the meaning.
+const plain=(text:string)=>text.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Sc}%]+/gu,' ').trim();
 export type Finding={code:string;level:'block'|'note';message:string};
 export async function audit(p:Project):Promise<Finding[]>{
   const findings:Finding[]=[];
@@ -224,6 +225,8 @@ function plannedSilence(p:Project,level:Finding['level']):Finding[]{
 type Caption=Project['script']['captions'][number];
 const loose=.5; // Caption times are set by eye, so they may be this many seconds early or late.
 const hold=1; // A caption may stay up this long after its line, so it can be read.
+// How long these captions are up between two moments. Under half of the speech is too brief to read.
+const upFor=(list:Caption[],from:number,to:number)=>list.reduce((sum,c)=>sum+Math.max(0,Math.min(c.end,to)-Math.max(c.start,from)),0);
 const quoted=(list:Array<{text:string}>)=>list.map(x=>'“'+x.text+'”').join(', ');
 const seconds=(from:number,to:number)=>from.toFixed(2)+' to '+to.toFixed(2)+' seconds';
 function dialogueCaptions(p:Project,level:Finding['level']):Finding[]{
@@ -240,27 +243,36 @@ function dialogueCaptions(p:Project,level:Finding['level']):Finding[]{
   return before?.cue!==cue&&(cue.start<line.start-loose||cue.start>line.end)
    ||before?.line!==line&&cue.start>line.start+loose
    ||after?.cue!==cue&&cue.end>line.end+hold
-   ||after?.line!==line&&cue.end<line.end-loose;
+   ||after?.line!==line&&cue.end<line.end-loose
+   ||upFor([...new Set(pairs.filter(x=>x.line===line).map(x=>x.cue))],line.start-loose,line.end+hold)<(line.end-line.start)/2;
  }).map(x=>x.line));
- return away.size?[{code:'caption-timing',level,message:'Captions are out of time with these lines: '+[...away].map(l=>quoted([l])+' ('+seconds(l.start,l.end)+')').join(', ')+'. Correct the caption times in the project file.'}]:[];
+ return away.size?[{code:'caption-timing',level,message:'Captions are out of time with these lines, or too brief to read: '+[...away].map(l=>quoted([l])+' ('+seconds(l.start,l.end)+')').join(', ')+'. Correct the caption times in the project file.'}]:[];
 }
 function narratorOutOfTime(p:Project):Caption[]{
  if(!p.voice.recordingAsset||!p.voice.recordingDuration)return [];
  const from=p.policy.voiceStart,to=from+p.voice.recordingDuration;
- return p.script.captions.filter(c=>c.kind==='narration').filter((c,i,all)=>c.start<from-loose||c.start>=to||c.end>to+loose||c.start<(all[i-1]?.start??0));
+ const cues=p.script.captions.filter(c=>c.kind==='narration');
+ if(upFor(cues,from,to)<(to-from)/2)return cues;
+ return cues.filter((c,i,all)=>c.start<from-loose||c.start>=to||c.end>to+loose||c.start<(all[i-1]?.start??0));
 }
 function captionFindings(p:Project,level:Finding['level']):Finding[]{
  const late=narratorOutOfTime(p),from=p.policy.voiceStart;
  return [...dialogueCaptions(p,level),...(late.length?[{code:'narration-timing',level,message:'Narrator captions are out of time with the recording, which plays from '+seconds(from,from+p.voice.recordingDuration!)+': '+quoted(late)+'. Use attach-voice again with the same file to refit them, or correct their times in the project file.'}]:[])];
 }
-// Spreads the narrator captions over the recording in proportion to their old times. Times already
+// Spreads the narrator captions over the recording in proportion to their old times, or by the length
+// of their words if those times are out of order or would leave one too brief to see. Times already
 // checked against this same recording are kept. Returns how many were moved.
 export function fitNarratorCaptions(p:Project,sameRecording:boolean):number{
  const cues=p.script.captions.filter(c=>c.kind==='narration');
  if(!cues.length||sameRecording&&!narratorOutOfTime(p).length)return 0;
- const first=Math.min(...cues.map(c=>c.start)),scale=p.voice.recordingDuration!/(Math.max(...cues.map(c=>c.end))-first);
- const move=(t:number)=>Math.round((p.policy.voiceStart+(t-first)*scale)*100)/100;
- for(const c of cues)Object.assign(c,{start:move(c.start),end:move(c.end),estimated:true});
+ const spread=(times:Array<{start:number;end:number}>)=>{
+  const first=Math.min(...times.map(t=>t.start)),scale=p.voice.recordingDuration!/(Math.max(...times.map(t=>t.end))-first);
+  const move=(t:number)=>Math.round((p.policy.voiceStart+(t-first)*scale)*100)/100;
+  return times.map(t=>({start:move(t.start),end:move(t.end)}));
+ };
+ let times=spread(cues),letters=0;
+ if(times.some((t,i)=>t.end-t.start<.2||t.start<(times[i-1]?.start??0)))times=spread(cues.map(c=>({start:letters,end:letters+=c.text.length})));
+ cues.forEach((c,i)=>Object.assign(c,times[i],{estimated:true}));
  return cues.length;
 }
 export function candidateCoverage(p:Project):Finding[]{

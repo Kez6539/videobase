@@ -59,6 +59,17 @@ describe('captions for the conversation',()=>{
   const p=await read(5.6,property);Object.assign(cues(p)[4]!,{start:7,end:8});await refused(p,'caption-timing',/It's my car\./);
   const q=await read(5.6,property);cues(q).slice(0,3).forEach((c,i)=>Object.assign(c,{start:i*.3,end:i*.3+.3}));await refused(q,'caption-timing',/Lived-in\./);
  });
+ test('a caption too brief to read is refused, whole or split',async()=>{
+  const p=await read();Object.assign(cues(p)[0]!,{start:.45,end:.47});await refused(p,'caption-timing',/Your car's ready\./);
+  const q=await read(),last=cues(q)[3]!;q.script.captions.push({kind:'dialogue',text:'had it cleaned.',start:6.9,end:6.98});Object.assign(last,{text:"I've just",end:5.75});
+  await refused(q,'caption-timing',/I've just had it cleaned\./);
+ });
+ test('a wrong currency or a lost percent sign is a wrong word',async()=>{
+  for(const [line,caption] of [['It cost £20.','It cost $20.'],['It cost £20.','It cost 20.'],['Save 50% today.','Save 50 today.']] as const){
+   const p=await read();p.script.lines[3]!.text=line;cues(p)[3]!.text=line.toUpperCase();assert.deepEqual(faults(p),[]);
+   cues(p)[3]!.text=caption;await refused(p,'caption-words',/5\.70/);
+  }
+ });
  test('case, punctuation, curly apostrophes and one caption over two lines are accepted',async()=>{
   const p=await read();cues(p)[0]!.text='YOUR CAR’S\nREADY';assert.deepEqual(faults(p),[]);
   const [a,b]=cues(p);a!.text+=' '+b!.text;a!.end=b!.end;p.script.captions=p.script.captions.filter(c=>c!==b);assert.deepEqual(faults(p),[]);
@@ -73,6 +84,9 @@ describe('captions for the narrator',()=>{
  test('captions in the wrong order are refused',async()=>{
   const p=await read();const [a,b]=cues(p,'narration');[a!.start,a!.end,b!.start,b!.end]=[b!.start,b!.end,a!.start,a!.end];
   await refused(p,'narration-timing',/Car cleaning/);
+ });
+ test('captions that flash past at the start of the recording are refused',async()=>{
+  const p=await read();cues(p,'narration').forEach((c,i)=>Object.assign(c,{start:13.8+i*.1,end:13.9+i*.1}));await refused(p,'narration-timing',/Message us to book\./);
  });
  test('planned captions are left alone until there is a recording',()=>{
   const p=projectSchema.parse(structuredClone(taxi));for(const c of cues(p,'narration'))c.end+=20;assert.deepEqual(faults(p),[]);
@@ -100,6 +114,13 @@ describe('attaching a read of a different length',{skip:canRender?false:'needs F
  test('attaching the same file again repairs captions that fall outside it',async()=>{
   await saveJson(file(),taxi);const {p}=await attach('7.wav');cues(p,'narration').forEach((c,i)=>Object.assign(c,{start:i*.3,end:i*.3+.3}));await saveJson(file(),p);
   const fixed=(await attach('7.wav')).p;assert.deepEqual(faults(fixed),[]);assert.equal(cues(fixed,'narration')[0]!.start,13.8);
+ });
+ test('attaching again repairs captions in the wrong order or with a mistyped time, and the project still opens',async()=>{
+  for(const spoil of [(c:ReturnType<typeof cues>)=>{[c[0]!.start,c[0]!.end,c[1]!.start,c[1]!.end]=[15.2,17.7,13.8,15];},(c:ReturnType<typeof cues>)=>{c[2]!.end=1920;}]){
+   await saveJson(file(),taxi);const {p}=await attach('7.wav');spoil(cues(p,'narration'));assert.equal(faults(p).length,1);await saveJson(file(),p);
+   const fixed=cues((await attach('7.wav')).p,'narration');assert.deepEqual(faults(await loadProject(file())),[]);
+   assert.ok(fixed.every(c=>c.end-c.start>1));assert.equal(fixed[0]!.start,13.8);assert.equal(fixed.at(-1)!.end,20.8);
+  }
  });
  test('a render is refused with the caption fault in plain words',async()=>{
   const p=(await read());for(const c of cues(p))c.text='Wrong words';await saveJson(file(),p);
