@@ -1,4 +1,4 @@
-import {recordPlayback,playedSeconds,type PlaybackRange} from './evidence.ts';
+import {recordPlayback,playedSeconds,watchPlayback,type PlaybackRange} from './evidence.ts';
 import rejectedVisual from '../examples/defined-detail-colour-visual.json';
 import bluePlan from '../examples/defined-detail-colour.json';
 import latest from '../examples/defined-detail-taxi.json';
@@ -32,14 +32,16 @@ let tab='creative';let notice='';
 // The project named in the address when this browser does not have it.
 let missing='';
 const held=holdWords({getItem:k=>sessionStorage.getItem(k),setItem:(k,v)=>sessionStorage.setItem(k,v)});
-const listened=new Map<string,number>();
 const heardRanges=new Map<string,PlaybackRange[]>();
 let recording=false;
-function evidenceKey(label:string):string{
-  const asset=current.assets.find(a=>a.id===current.voice.recordingAsset);
-  const identity=label==='Business-specific voice recording'?[current.voice.recordingUrl,asset?.sha256,current.voice.recordingScriptHash].join('|'):label==='Pacing study'?current.preview.animaticInputHash:label.startsWith('Final candidate: ')?current.preview.candidates?.find(c=>label.endsWith(c.profile))?.sha256:label;
-  return [current.id,label,identity].join('|');
+function evidenceKey(project:Project,label:string):string{
+  const asset=project.assets.find(a=>a.id===project.voice.recordingAsset);
+  const identity=label==='Business-specific voice recording'?[project.voice.recordingUrl,asset?.sha256,project.voice.recordingScriptHash].join('|'):label==='Pacing study'?project.preview.animaticInputHash:label.startsWith('Final candidate: ')?project.preview.candidates?.find(c=>label.endsWith(c.profile))?.sha256:label;
+  return [project.id,label,identity].join('|');
 }
+const heard=(project:Project)=>(label:string)=>playedSeconds(heardRanges.get(evidenceKey(project,label))??[]);
+// The players a decision on each stage depends on. Nothing else played belongs in its record.
+function stagePlayers(p:Project,stage:Stage):string[]{return stage==='voice'?['Business-specific voice recording']:stage==='animatic'?['Pacing study']:stage==='final'?(p.preview.candidates??[]).map(c=>'Final candidate: '+c.profile):[];}
 const e=(s:unknown)=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 function download(name:string,value:unknown):void{const blob=new Blob([typeof value==='string'?value:JSON.stringify(value,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
 function media(url:string,label:string,poster?:string):string{return `<video controls playsinline preload="metadata" data-evidence="${e(label)}" ${poster?`poster="${e(poster)}"`:''} src="${e(url)}" aria-label="${e(label)}"></video>`;}
@@ -196,7 +198,7 @@ function bind():void{
   document.getElementById('saveVoice')?.addEventListener('click',()=>{current.script.closingCopy=(document.getElementById('closingCopy') as HTMLTextAreaElement).value;current.script.closingDelivery=(document.getElementById('closingDelivery') as HTMLTextAreaElement).value;current.voice.direction=(document.getElementById('voiceDirection') as HTMLTextAreaElement).value;saveNotice('Direction saved. Earlier reviews are checked against the changed inputs.',document.getElementById('saveVoice')!);});
   document.querySelectorAll<HTMLButtonElement>('[data-voice]').forEach(b=>b.onclick=()=>{const a=current.voice.auditions.find(v=>v.id===b.dataset['voice'])!;current.voice.auditions.forEach(v=>v.selected=v.id===a.id);current.voice.referenceName=a.name;current.voice.referenceUrl=a.url;current.voice.voiceId=a.voiceId??'';saveNotice('Reference selected. This does not approve a new voice recording.');});
   document.querySelectorAll<HTMLButtonElement>('[data-seek]').forEach(b=>b.onclick=()=>{const v=document.querySelector<HTMLVideoElement>('.study-player video');if(v){v.currentTime=Number(b.dataset['seek']);void v.play().catch(()=>{notice='Use the video play button to start playback.';});}});
-  const all=[...document.querySelectorAll<HTMLMediaElement>('video,audio')];for(const m of all){let last=0;const playbackKey=evidenceKey(m.dataset['evidence']??'Media');m.addEventListener('play',()=>{all.filter(x=>x!==m).forEach(x=>x.pause());last=m.currentTime;});m.addEventListener('timeupdate',()=>{const delta=m.currentTime-last;last=m.currentTime;if(!m.paused&&!m.muted&&m.volume>0&&m.playbackRate===1&&document.visibilityState==='visible'&&delta>0&&delta<1.5){const ranges=recordPlayback(heardRanges.get(playbackKey)??[],m.currentTime-delta,m.currentTime,m.duration);heardRanges.set(playbackKey,ranges);listened.set(playbackKey,playedSeconds(ranges));}});m.addEventListener('pause',()=>{if(m.isConnected&&tab==='review')refreshNeeds();});m.closest('details')?.addEventListener('toggle',()=>{if(!m.checkVisibility())m.pause();});m.addEventListener('error',()=>{m.insertAdjacentHTML('afterend','<p class="media-error">This preview is unavailable. Do not approve it without watching or listening.</p>');});}
+  const all=[...document.querySelectorAll<HTMLMediaElement>('video,audio')];for(const m of all){const playbackKey=evidenceKey(current,m.dataset['evidence']??'Media');m.addEventListener('play',()=>{all.filter(x=>x!==m).forEach(x=>x.pause());});watchPlayback(m,(start,end,elapsed)=>heardRanges.set(playbackKey,recordPlayback(heardRanges.get(playbackKey)??[],start,end,m.duration,elapsed)));m.addEventListener('pause',()=>{if(m.isConnected&&tab==='review')refreshNeeds();});m.closest('details')?.addEventListener('toggle',()=>{if(!m.checkVisibility())m.pause();});m.addEventListener('error',()=>{m.insertAdjacentHTML('afterend','<p class="media-error">This preview is unavailable. Do not approve it without watching or listening.</p>');});}
   const form=document.getElementById('reviewForm');
   form?.addEventListener('submit',ev=>{ev.preventDefault();void recordReview();});
   for(const id of ['reviewStage','reviewDecision'])document.getElementById(id)?.addEventListener('change',refreshNeeds);
@@ -209,11 +211,10 @@ function readReview():{stage:string;decision:string;reviewer:string;note:string}
   const value=(id:string)=>(document.getElementById(id) as HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement).value;
   return {stage:value('reviewStage'),decision:value('reviewDecision'),reviewer:value('reviewer'),note:value('reviewNote')};
 }
-const heard=(label:string)=>listened.get(evidenceKey(label))??0;
 async function showNeeds():Promise<void>{
   const box=document.getElementById('reviewNeeds');if(!box)return;
   const {stage,decision}=readReview();
-  const needs=decision==='approved'?await approvalRefusal(current,stage as Stage,heard):undefined;
+  const needs=decision==='approved'?await approvalRefusal(current,stage as Stage,heard(current)):undefined;
   if(!box.isConnected)return;
   const now=readReview();if(now.stage!==stage||now.decision!==decision)return;
   box.textContent=needs??'';box.hidden=!needs;
@@ -226,9 +227,9 @@ async function recordReview():Promise<void>{
     const project=current,form=document.getElementById('reviewForm')!,typed=readReview(),stage=typed.stage as Stage,decision=typed.decision as 'approved'|'changes',reviewer=typed.reviewer.trim(),note=typed.note.trim();
     // The second tap of a double tap lands on the cleared form. Keep the saved answer on screen.
     if(!reviewer&&!note&&document.querySelector('#reviewReason.saved:not([hidden])'))return;
-    const refused=[reviewTextRefusal(reviewer,note),decision==='approved'?await approvalRefusal(project,stage,heard):undefined].filter(Boolean).join(' ');
+    const refused=[reviewTextRefusal(reviewer,note),decision==='approved'?await approvalRefusal(project,stage,heard(project)):undefined].filter(Boolean).join(' ');
     if(refused){document.getElementById('reviewNeeds')!.hidden=true;answer('reviewReason',refused);return;}
-    const evidence=[`Reviewed ${stage} on the VideoBase workbench`,...Array.from(listened,([label,seconds])=>`${label}: ${seconds.toFixed(1)} seconds played`)];
+    const evidence=[`Reviewed ${stage} on the VideoBase workbench`,...stagePlayers(project,stage).map(label=>({label,seconds:heard(project)(label)})).filter(x=>x.seconds>0).map(x=>`${x.label}: ${x.seconds.toFixed(1)} seconds played`)];
     project.reviews.push({stage,inputHash:await stageHash(project,stage),decision,reviewer,at:new Date().toISOString(),note,evidence});
     savePressed(form);
     await saveBeside('reviewReason','Decision saved in this browser. Download the review receipt to keep it with the project.','Your decision is in the history below.');
